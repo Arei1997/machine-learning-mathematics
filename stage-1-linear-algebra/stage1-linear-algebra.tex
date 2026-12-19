@@ -1,0 +1,849 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{multicol}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---------- boxes ----------
+\newtcolorbox{defbox}[1]{breakable,colback=teal!4,colframe=teal!55!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=#1}
+\newtcolorbox{mlbox}{breakable,colback=blue!4,colframe=blue!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=ML connection}
+\newtcolorbox{keybox}{breakable,colback=gray!6,colframe=gray!60,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{exbox}[1]{breakable,colback=orange!4,colframe=orange!60!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Worked example: #1}
+\newtcolorbox{warnbox}{breakable,colback=red!3,colframe=red!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Common pitfall}
+
+% ---------- notation ----------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\vv}[1]{\mathbf{#1}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\spn}{span}
+\DeclareMathOperator{\colsp}{C}
+\DeclareMathOperator{\nullsp}{N}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\newtheorem*{theorem}{Theorem}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Machine Learning Mathematics}\\[4pt]\large Stage 1: Linear Algebra}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-2em}
+
+\begin{keybox}
+\textbf{How to use these notes.} Read a section, watch the matching 3Blue1Brown episode for the picture, then do the matching part of \texttt{stage1\_numpy.py}. Every worked example in this document has been checked numerically. Main reading: \emph{Mathematics for Machine Learning} (MML) chapters 2--4.
+
+\textbf{Notation.} Bold lower case ($\vv{x}$) is a vector, upper case ($A$) is a matrix, plain lower case ($c$, $\lambda$) is a scalar. All vectors are \emph{column} vectors unless stated otherwise.
+\end{keybox}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Vectors}
+% =====================================================================
+
+\begin{defbox}{Definition: vector}
+A vector in $\R^n$ is an ordered list of $n$ real numbers, written as a column:
+\[
+\vv{x} = \begin{bmatrix} x_1 \\ x_2 \\ \vdots \\ x_n \end{bmatrix} \in \R^n .
+\]
+\end{defbox}
+
+There are two ways to picture a vector, and you need both:
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{Geometric:} an arrow from the origin to the point $(x_1,\dots,x_n)$. It has a length and a direction.
+  \item \textbf{Data:} a list of numbers describing one thing. A house might be $\vv{x} = (\text{area}, \text{bedrooms}, \text{age})$.
+\end{itemize}
+
+\subsection{Vector operations}
+
+\textbf{Addition} is element by element; geometrically, put the arrows tip to tail:
+\[
+\vv{u} + \vv{v} = \begin{bmatrix} u_1 + v_1 \\ \vdots \\ u_n + v_n \end{bmatrix}.
+\]
+\textbf{Scalar multiplication} stretches (or flips, if $c<0$) the arrow:
+\[
+c\,\vv{v} = \begin{bmatrix} c v_1 \\ \vdots \\ c v_n \end{bmatrix}.
+\]
+Only vectors of the \emph{same length} can be added.
+
+\begin{mlbox}
+Every data point in ML is a vector. An image of $28\times28$ pixels is a vector in $\R^{784}$. A word embedding is a vector in $\R^{768}$ or similar. A model's parameters are one long vector $\boldsymbol{\theta}$. ``Training'' means moving $\boldsymbol{\theta}$ around in that space.
+\end{mlbox}
+
+% =====================================================================
+\section{Linear combinations, span, independence, basis}
+% =====================================================================
+
+\subsection{Linear combinations}
+\begin{defbox}{Definition: linear combination}
+Given vectors $\vv{v}_1,\dots,\vv{v}_k$ and scalars $c_1,\dots,c_k$, the vector
+\[
+c_1\vv{v}_1 + c_2\vv{v}_2 + \cdots + c_k\vv{v}_k = \sum_{i=1}^k c_i \vv{v}_i
+\]
+is a \emph{linear combination} of them.
+\end{defbox}
+This is the single most important operation in linear algebra. Almost everything else is a linear combination viewed from a different angle.
+
+\subsection{Span}
+\begin{defbox}{Definition: span}
+The span of $\vv{v}_1,\dots,\vv{v}_k$ is the set of \emph{all} their linear combinations:
+\[
+\spn(\vv{v}_1,\dots,\vv{v}_k) = \Big\{ \textstyle\sum_i c_i\vv{v}_i \;:\; c_i \in \R \Big\}.
+\]
+\end{defbox}
+In $\R^3$: the span of one nonzero vector is a line through the origin; the span of two non-parallel vectors is a plane through the origin; three vectors that don't lie in a common plane span all of $\R^3$.
+
+\subsection{Linear independence}
+\begin{defbox}{Definition: linear independence}
+Vectors $\vv{v}_1,\dots,\vv{v}_k$ are \emph{linearly independent} if the only way to make zero is the trivial way:
+\[
+c_1\vv{v}_1 + \cdots + c_k\vv{v}_k = \vv{0} \quad\Longrightarrow\quad c_1 = \cdots = c_k = 0.
+\]
+Otherwise they are \emph{linearly dependent}: at least one of them is a linear combination of the others, so it adds nothing to the span.
+\end{defbox}
+
+\begin{exbox}{a dependent set}
+$\vv{v}_1 = (1,2,3)$, $\vv{v}_2 = (4,5,6)$, $\vv{v}_3 = (7,8,9)$. Check: $2\vv{v}_2 - \vv{v}_1 = (8-1,\,10-2,\,12-3) = (7,8,9) = \vv{v}_3$. So $\vv{v}_1 - 2\vv{v}_2 + \vv{v}_3 = \vv{0}$ with nonzero coefficients: dependent. The three vectors only span a plane.
+\end{exbox}
+
+\subsection{Basis and dimension}
+\begin{defbox}{{Definition: basis and dimension}}
+A \emph{basis} of a space $V$ is a set of vectors that is (1) linearly independent and (2) spans $V$. Every basis of $V$ has the same number of vectors; that number is the \emph{dimension} of $V$.
+\end{defbox}
+The \emph{standard basis} of $\R^n$ is $\vv{e}_1 = (1,0,\dots,0)$, \dots, $\vv{e}_n = (0,\dots,0,1)$. Any $\vv{x}$ can be written uniquely as $\vv{x} = x_1\vv{e}_1 + \cdots + x_n\vv{e}_n$. The \emph{coordinates} of a vector are just the coefficients with respect to a chosen basis; change the basis and the coordinates change, but the vector does not (Section~\ref{sec:cob}).
+
+\begin{mlbox}
+If some features in your dataset are linear combinations of others (e.g.\ ``price in \pounds'' and ``price in \$''), the feature vectors are dependent. This is \emph{multicollinearity}: it makes linear regression unstable, because $X^\top X$ becomes (nearly) non-invertible (Section~\ref{sec:ls}).
+\end{mlbox}
+
+% =====================================================================
+\section{Dot product, norms and angles}
+% =====================================================================
+
+\subsection{Dot product}
+\begin{defbox}{Definition: dot (inner) product}
+\[
+\vv{u}\cdot\vv{v} = \vv{u}^\top\vv{v} = \sum_{i=1}^n u_i v_i .
+\]
+\end{defbox}
+Properties: symmetric ($\vv{u}\cdot\vv{v} = \vv{v}\cdot\vv{u}$), linear in each argument, and $\vv{v}\cdot\vv{v} \ge 0$ with equality only for $\vv{v}=\vv{0}$.
+
+\subsection{Norms (lengths)}
+The Euclidean (L2) norm is $\norm{\vv{v}}_2 = \sqrt{\vv{v}\cdot\vv{v}} = \sqrt{\sum_i v_i^2}$. Other norms used in ML:
+\[
+\norm{\vv{v}}_1 = \sum_i |v_i|, \qquad
+\norm{\vv{v}}_\infty = \max_i |v_i|, \qquad
+\norm{\vv{v}}_p = \Big(\sum_i |v_i|^p\Big)^{1/p}.
+\]
+A \emph{unit vector} has norm 1. Normalising: $\hat{\vv{v}} = \vv{v}/\norm{\vv{v}}$.
+
+\subsection{Angles and the geometric meaning}
+\begin{keybox}
+\[
+\vv{u}\cdot\vv{v} = \norm{\vv{u}}\,\norm{\vv{v}}\cos\theta
+\qquad\Longrightarrow\qquad
+\cos\theta = \frac{\vv{u}\cdot\vv{v}}{\norm{\vv{u}}\,\norm{\vv{v}}}
+\]
+\end{keybox}
+So the dot product measures \emph{how much two vectors point the same way}: positive if the angle is acute, zero if perpendicular, negative if obtuse.
+
+\begin{defbox}{Definition: orthogonal}
+$\vv{u}$ and $\vv{v}$ are \emph{orthogonal} ($\vv{u}\perp\vv{v}$) if $\vv{u}\cdot\vv{v} = 0$.
+\end{defbox}
+
+\textbf{Two inequalities you will use constantly:}
+\begin{align*}
+\text{Cauchy--Schwarz:}\quad & |\vv{u}\cdot\vv{v}| \le \norm{\vv{u}}\,\norm{\vv{v}} \\
+\text{Triangle inequality:}\quad & \norm{\vv{u}+\vv{v}} \le \norm{\vv{u}} + \norm{\vv{v}}
+\end{align*}
+Cauchy--Schwarz is exactly why $\cos\theta$ always lands in $[-1,1]$.
+
+\begin{mlbox}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Cosine similarity} $\dfrac{\vv{u}\cdot\vv{v}}{\norm{\vv{u}}\norm{\vv{v}}}$ is how RAG systems and vector databases compare embeddings.
+  \item A linear model's prediction $\hat{y} = \vv{w}\cdot\vv{x} + b$ is a dot product plus a constant.
+  \item \textbf{Regularisation}: ridge regression penalises $\norm{\vv{w}}_2^2$; lasso penalises $\norm{\vv{w}}_1$, which pushes weights to exactly zero.
+  \item Attention in transformers scores queries against keys with dot products: $QK^\top$.
+\end{itemize}
+\end{mlbox}
+
+% =====================================================================
+\section{Matrices}
+% =====================================================================
+
+An $m\times n$ matrix $A \in \R^{m\times n}$ has $m$ rows and $n$ columns; $a_{ij}$ is the entry in row $i$, column $j$. It helps to see it as a row of columns, or a column of rows:
+\[
+A = \begin{bmatrix} | & & | \\ \vv{a}_1 & \cdots & \vv{a}_n \\ | & & | \end{bmatrix}
+= \begin{bmatrix} \text{---}\; \vv{r}_1^\top \;\text{---} \\ \vdots \\ \text{---}\; \vv{r}_m^\top \;\text{---} \end{bmatrix}.
+\]
+
+\subsection{Matrix--vector multiplication: two views}
+For $A\in\R^{m\times n}$ and $\vv{x}\in\R^n$, the result $A\vv{x}$ is in $\R^m$.
+
+\textbf{Row view} (how you compute it): each output entry is a dot product,
+\[
+(A\vv{x})_i = \vv{r}_i \cdot \vv{x} = \sum_{j=1}^n a_{ij}x_j .
+\]
+\textbf{Column view} (how you should \emph{think} about it): the output is a linear combination of the columns of $A$, with weights from $\vv{x}$:
+\begin{keybox}
+\[
+A\vv{x} = x_1\vv{a}_1 + x_2\vv{a}_2 + \cdots + x_n\vv{a}_n .
+\]
+\end{keybox}
+
+\begin{exbox}{both views agree}
+\[
+\begin{bmatrix} 2 & 1 \\ 1 & 3 \end{bmatrix}\begin{bmatrix} 1 \\ 2 \end{bmatrix}
+\overset{\text{rows}}{=} \begin{bmatrix} 2\cdot1 + 1\cdot2 \\ 1\cdot1 + 3\cdot2 \end{bmatrix}
+\overset{\text{columns}}{=} 1\begin{bmatrix} 2 \\ 1 \end{bmatrix} + 2\begin{bmatrix} 1 \\ 3 \end{bmatrix}
+= \begin{bmatrix} 4 \\ 7 \end{bmatrix}.
+\]
+\end{exbox}
+
+\subsection{Matrix--matrix multiplication: four views}
+$AB$ is defined when the \emph{inner} dimensions match: $(m\times n)(n\times p) = (m\times p)$.
+\begin{enumerate}[itemsep=4pt]
+  \item \textbf{Entry view:} $(AB)_{ij} = \sum_{k=1}^n a_{ik}b_{kj}$ = (row $i$ of $A$) $\cdot$ (column $j$ of $B$).
+  \item \textbf{Column view:} column $j$ of $AB$ is $A$ times column $j$ of $B$.
+  \item \textbf{Row view:} row $i$ of $AB$ is (row $i$ of $A$) times $B$.
+  \item \textbf{Outer-product view:} $AB = \sum_{k=1}^n (\text{column } k \text{ of } A)(\text{row } k \text{ of } B)$, a sum of rank-1 matrices. This view is the key to the SVD.
+\end{enumerate}
+
+\begin{exbox}{entry view}
+\[
+\begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}\begin{bmatrix} 5 & 6 \\ 7 & 8 \end{bmatrix}
+= \begin{bmatrix} 1\cdot5+2\cdot7 & 1\cdot6+2\cdot8 \\ 3\cdot5+4\cdot7 & 3\cdot6+4\cdot8 \end{bmatrix}
+= \begin{bmatrix} 19 & 22 \\ 43 & 50 \end{bmatrix}.
+\]
+\end{exbox}
+
+\textbf{Rules of matrix algebra:}
+\begin{itemize}[itemsep=2pt]
+  \item Associative: $(AB)C = A(BC)$. \quad Distributive: $A(B+C) = AB + AC$.
+  \item \textbf{Not commutative:} in general $AB \neq BA$ (often $BA$ isn't even defined).
+  \item Identity: $I\vv{x} = \vv{x}$ and $AI = IA = A$.
+\end{itemize}
+
+\begin{warnbox}
+$AB = AC$ does \emph{not} imply $B = C$, and $AB = 0$ does \emph{not} imply $A=0$ or $B=0$. Example: $\begin{bmatrix}1&1\\1&1\end{bmatrix}\begin{bmatrix}1&-1\\-1&1\end{bmatrix} = 0$. You can only ``cancel'' $A$ if it is invertible.
+\end{warnbox}
+
+\subsection{Transpose}
+$A^\top$ swaps rows and columns: $(A^\top)_{ij} = a_{ji}$. Rules:
+\[
+(A^\top)^\top = A, \qquad (A+B)^\top = A^\top + B^\top, \qquad (AB)^\top = B^\top A^\top \;\;\text{(order reverses)}.
+\]
+\textit{Proof of the last rule:} $\big((AB)^\top\big)_{ij} = (AB)_{ji} = \sum_k a_{jk}b_{ki} = \sum_k (B^\top)_{ik}(A^\top)_{kj} = (B^\top A^\top)_{ij}$. \qed
+
+Note also: $\vv{u}\cdot\vv{v} = \vv{u}^\top\vv{v}$ (a $1\times1$ result), while $\vv{u}\vv{v}^\top$ is an $n\times n$ matrix called the \emph{outer product}.
+
+\subsection{Special matrices}
+\renewcommand{\arraystretch}{1.35}
+\begin{center}
+\begin{tabular}{p{3.3cm}p{5cm}p{6cm}}
+\textbf{Name} & \textbf{Definition} & \textbf{Why it matters} \\ \hline
+Square & $m = n$ & Only square matrices have inverses, determinants, eigenvalues \\
+Diagonal & $a_{ij}=0$ for $i\neq j$ & Just scales each axis; trivial to invert \\
+Identity $I$ & diagonal of ones & Does nothing; $A A^{-1} = I$ \\
+Triangular & zeros above (lower) or below (upper) the diagonal & Systems solve by substitution; $\det$ = product of diagonal \\
+Symmetric & $A^\top = A$ & Real eigenvalues, orthogonal eigenvectors (Section~\ref{sec:sym}) \\
+Orthogonal $Q$ & $Q^\top Q = QQ^\top = I$ & Rotations and reflections; preserve lengths and angles \\
+\end{tabular}
+\end{center}
+
+\begin{mlbox}
+A dataset is a matrix $X\in\R^{n\times d}$: one row per example, one column per feature. A dense layer computes $XW$ for a whole batch at once, where $W\in\R^{d\times h}$. Getting shapes to line up is half of debugging ML code.
+\end{mlbox}
+
+% =====================================================================
+\section{Matrices as linear transformations}
+% =====================================================================
+
+\begin{defbox}{Definition: linear transformation}
+A function $T:\R^n\to\R^m$ is \emph{linear} if for all vectors $\vv{u},\vv{v}$ and scalars $c$:
+\[
+T(\vv{u}+\vv{v}) = T(\vv{u}) + T(\vv{v}), \qquad T(c\vv{v}) = c\,T(\vv{v}).
+\]
+\end{defbox}
+
+\begin{theorem}
+Every linear map $T:\R^n\to\R^m$ is multiplication by a unique matrix $A\in\R^{m\times n}$, and \textbf{the columns of $A$ are where the basis vectors land}: $\vv{a}_j = T(\vv{e}_j)$.
+\end{theorem}
+\textit{Why:} $\vv{x} = \sum_j x_j\vv{e}_j$, so by linearity $T(\vv{x}) = \sum_j x_j T(\vv{e}_j) = \sum_j x_j\vv{a}_j = A\vv{x}$ (the column view). \qed
+
+This is the 3Blue1Brown picture: \emph{watch where $\vv{e}_1$ and $\vv{e}_2$ go, and you know the whole transformation}. Grid lines stay parallel and evenly spaced, and the origin stays put.
+
+\textbf{Gallery of $2\times2$ transformations:}
+\begin{center}
+\begin{tabular}{ll}
+Scale by $s_1, s_2$ & $\begin{bmatrix} s_1 & 0 \\ 0 & s_2 \end{bmatrix}$ \\[16pt]
+Rotate by $\theta$ (anticlockwise) & $\begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$ \\[16pt]
+Shear (horizontal) & $\begin{bmatrix} 1 & k \\ 0 & 1 \end{bmatrix}$ \\[16pt]
+Reflect in the $x$-axis & $\begin{bmatrix} 1 & 0 \\ 0 & -1 \end{bmatrix}$ \\[16pt]
+Project onto the $x$-axis & $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$
+\end{tabular}
+\end{center}
+
+\textbf{Composition is multiplication.} Applying $B$ first and then $A$ is the single transformation $AB$: $A(B\vv{x}) = (AB)\vv{x}$. Read products \emph{right to left}. This is also why $AB\neq BA$: rotating then shearing is not the same as shearing then rotating.
+
+\begin{mlbox}
+A neural network layer is $\vv{h} = \sigma(W\vv{x} + \vv{b})$. Without the nonlinearity $\sigma$, stacking layers is pointless:
+\[
+W_2(W_1\vv{x}) = (W_2W_1)\vv{x},
+\]
+which is just \emph{one} linear map. The nonlinearity is what lets depth add expressive power. (Strictly, $W\vv{x}+\vv{b}$ is \emph{affine}, not linear, because it moves the origin.)
+\end{mlbox}
+
+% =====================================================================
+\section{Systems of linear equations}
+% =====================================================================
+
+A system of $m$ equations in $n$ unknowns is $A\vv{x} = \vv{b}$. By the column view, it asks: \emph{which combination of the columns of $A$ produces $\vv{b}$?} There are exactly three possibilities:
+\begin{enumerate}[itemsep=2pt]
+  \item \textbf{Exactly one solution.}
+  \item \textbf{No solution} ($\vv{b}$ is not in the span of the columns).
+  \item \textbf{Infinitely many solutions} (the columns are dependent, so there's slack).
+\end{enumerate}
+Never exactly two: if $\vv{x}$ and $\vv{y}$ both work, so does every point on the line through them.
+
+\subsection{Gaussian elimination}
+Allowed row operations (they never change the solution set): swap two rows; multiply a row by a nonzero constant; add a multiple of one row to another. The goal is an upper triangular (\emph{row echelon}) form, then \emph{back substitution}.
+
+\begin{exbox}{a $3\times3$ system}
+\[
+\begin{aligned}
+x + y + z &= 6\\
+2x + y - z &= 1\\
+x - y + 2z &= 5
+\end{aligned}
+\qquad\longrightarrow\qquad
+\left[\begin{array}{ccc|c} 1 & 1 & 1 & 6 \\ 2 & 1 & -1 & 1 \\ 1 & -1 & 2 & 5 \end{array}\right]
+\]
+$R_2 \leftarrow R_2 - 2R_1$ and $R_3 \leftarrow R_3 - R_1$:
+\[
+\left[\begin{array}{ccc|c} 1 & 1 & 1 & 6 \\ 0 & -1 & -3 & -11 \\ 0 & -2 & 1 & -1 \end{array}\right]
+\]
+$R_3 \leftarrow R_3 - 2R_2$:
+\[
+\left[\begin{array}{ccc|c} 1 & 1 & 1 & 6 \\ 0 & -1 & -3 & -11 \\ 0 & 0 & 7 & 21 \end{array}\right]
+\]
+Back substitution: $7z = 21 \Rightarrow z = 3$; $\;-y - 9 = -11 \Rightarrow y = 2$; $\;x + 2 + 3 = 6 \Rightarrow x = 1$.
+
+\textbf{Check:} $(1,2,3)$ satisfies all three original equations. \checkmark
+\end{exbox}
+
+The first nonzero entry in each row of the echelon form is a \textbf{pivot} (here $1, -1, 7$). Columns with pivots correspond to \emph{pivot variables}; columns without are \emph{free variables}, which you can set to anything, giving infinitely many solutions.
+
+\subsection{Rank}
+\begin{defbox}{Definition: rank}
+$\rank(A)$ = number of pivots = number of linearly independent columns = number of linearly independent rows = dimension of the column space.
+\end{defbox}
+It is a remarkable fact that \emph{row rank equals column rank}, even for non-square matrices. For $A\in\R^{m\times n}$, $\rank(A)\le\min(m,n)$; if equality holds, $A$ has \emph{full rank}.
+
+% =====================================================================
+\section{The four fundamental subspaces}
+% =====================================================================
+
+A \emph{subspace} is a set of vectors closed under addition and scalar multiplication (so it always contains $\vv{0}$). Every $A\in\R^{m\times n}$ with rank $r$ comes with four:
+\renewcommand{\arraystretch}{1.4}
+\begin{center}
+\begin{tabular}{llll}
+\textbf{Subspace} & \textbf{Definition} & \textbf{Lives in} & \textbf{Dimension} \\ \hline
+Column space $\colsp(A)$ & all $A\vv{x}$ & $\R^m$ & $r$ \\
+Null space $\nullsp(A)$ & all $\vv{x}$ with $A\vv{x}=\vv{0}$ & $\R^n$ & $n - r$ \\
+Row space $\colsp(A^\top)$ & span of the rows & $\R^n$ & $r$ \\
+Left null space $\nullsp(A^\top)$ & all $\vv{y}$ with $A^\top\vv{y}=\vv{0}$ & $\R^m$ & $m - r$ \\
+\end{tabular}
+\end{center}
+
+\begin{keybox}
+\textbf{Rank--nullity theorem:}\quad $\rank(A) + \dim\nullsp(A) = n$ \;(the number of columns).
+
+\textbf{Orthogonality:} the row space is perpendicular to the null space, and the column space is perpendicular to the left null space.
+\end{keybox}
+\textit{Why the row space $\perp$ null space:} if $A\vv{x}=\vv{0}$ then every row dotted with $\vv{x}$ is zero, so $\vv{x}$ is perpendicular to every row, and hence to every combination of rows.
+
+\textbf{Solvability:} $A\vv{x}=\vv{b}$ has a solution exactly when $\vv{b}\in\colsp(A)$. If $\vv{x}_p$ is one solution, the complete solution set is $\vv{x}_p + \nullsp(A)$.
+
+\begin{exbox}{a rank-1 matrix}
+$A = \begin{bmatrix} 1 & 2 \\ 2 & 4 \end{bmatrix}$. Column 2 is twice column 1, so $\rank(A) = 1$. Column space: the line through $(1,2)$. Null space: solve $x_1 + 2x_2 = 0$, giving the line through $(2,-1)$. Check rank--nullity: $1 + 1 = 2$ columns. \checkmark
+\end{exbox}
+
+% =====================================================================
+\section{The inverse}
+% =====================================================================
+
+\begin{defbox}{Definition: inverse}
+A square matrix $A$ is \emph{invertible} if there is a matrix $A^{-1}$ with $AA^{-1} = A^{-1}A = I$. Otherwise $A$ is \emph{singular}.
+\end{defbox}
+Geometrically, $A^{-1}$ undoes the transformation $A$. That's only possible if $A$ doesn't squash space into a lower dimension, because then information is lost.
+
+\begin{theorem}[Invertible matrix theorem]
+For a square $n\times n$ matrix $A$, the following are all equivalent:
+\begin{multicols}{2}
+\begin{enumerate}[itemsep=1pt]
+  \item $A$ is invertible
+  \item $\det A \neq 0$
+  \item $\rank A = n$
+  \item the columns are independent
+  \item the columns span $\R^n$
+  \item $\nullsp(A) = \{\vv{0}\}$
+  \item $A\vv{x}=\vv{b}$ has exactly one solution for every $\vv{b}$
+  \item $0$ is not an eigenvalue
+  \item all singular values are positive
+\end{enumerate}
+\end{multicols}
+\end{theorem}
+\vspace{-1em}
+Learn this list: each item is a different lens on the same fact, and the later sections fill in items 2, 8 and 9.
+
+\textbf{$2\times2$ formula:}
+\begin{keybox}
+\[
+\begin{bmatrix} a & b \\ c & d \end{bmatrix}^{-1} = \frac{1}{ad-bc}\begin{bmatrix} d & -b \\ -c & a \end{bmatrix}, \qquad ad - bc \neq 0 .
+\]
+\end{keybox}
+Example: $\begin{bmatrix} 2 & 1 \\ 1 & 1 \end{bmatrix}^{-1} = \dfrac{1}{1}\begin{bmatrix} 1 & -1 \\ -1 & 2 \end{bmatrix}$. Check by multiplying: you get $I$.
+
+\textbf{Rules:} $(AB)^{-1} = B^{-1}A^{-1}$ (order reverses, like socks and shoes); $(A^\top)^{-1} = (A^{-1})^\top$.
+
+\begin{warnbox}
+In code, \emph{never} solve $A\vv{x}=\vv{b}$ by computing $A^{-1}$ and multiplying. Use \texttt{np.linalg.solve}, which does elimination directly. It is faster and much more numerically accurate. Inverses are a thinking tool, not a computing tool.
+\end{warnbox}
+
+% =====================================================================
+\section{The determinant}
+% =====================================================================
+
+\begin{keybox}
+\textbf{Geometric meaning:} $|\det A|$ is the factor by which $A$ scales areas (2D) or volumes ($n$D). The sign says whether orientation is flipped.
+\end{keybox}
+If $\det A = 0$, space is squashed flat onto a lower dimension, so the transformation cannot be undone: $A$ is singular.
+
+\textbf{Formulas.}
+\[
+\det\begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc,
+\]
+\[
+\det\begin{bmatrix} a & b & c \\ d & e & f \\ g & h & i \end{bmatrix} = a(ei - fh) - b(di - fg) + c(dh - eg)
+\quad\text{(cofactor expansion along row 1)}.
+\]
+
+\textbf{Properties:}
+\begin{itemize}[itemsep=2pt]
+  \item $\det(AB) = \det A\,\det B$ \quad(scaling factors multiply)
+  \item $\det(A^\top) = \det A$, \quad $\det(A^{-1}) = 1/\det A$, \quad $\det(cA) = c^n\det A$
+  \item Swapping two rows flips the sign; adding a multiple of one row to another changes nothing
+  \item Triangular matrix: $\det$ = product of the diagonal entries
+  \item $\det A$ = product of the eigenvalues (Section~\ref{sec:eig})
+\end{itemize}
+
+\begin{exbox}{determinant via elimination}
+In the $3\times3$ example of Section 6, we used only ``add a multiple of a row'' operations (no swaps), reaching an upper triangular matrix with diagonal $1, -1, 7$. So
+\[
+\det\begin{bmatrix} 1 & 1 & 1 \\ 2 & 1 & -1 \\ 1 & -1 & 2 \end{bmatrix} = 1\cdot(-1)\cdot 7 = -7 .
+\]
+Cofactor check: $1(2-1) - 1(4+1) + 1(-2-1) = 1 - 5 - 3 = -7$. \checkmark
+\end{exbox}
+
+\begin{mlbox}
+The determinant of a covariance matrix appears in the multivariate Gaussian density (Stage 3), and $\log\det$ terms appear in normalising flows. A determinant near zero is a warning that the matrix is close to singular.
+\end{mlbox}
+
+% =====================================================================
+\section{Change of basis}\label{sec:cob}
+% =====================================================================
+
+Put the new basis vectors as the columns of $B = [\vv{b}_1 \cdots \vv{b}_n]$. If $\vv{c}$ are a vector's coordinates in the new basis, then
+\begin{keybox}
+\[
+\vv{x} = B\vv{c} \qquad\Longleftrightarrow\qquad \vv{c} = B^{-1}\vv{x}.
+\]
+\end{keybox}
+
+\begin{exbox}{new coordinates}
+Basis $\vv{b}_1 = (1,1)$, $\vv{b}_2 = (1,-1)$. Find the coordinates of $\vv{x} = (3,1)$. Solve $c_1(1,1) + c_2(1,-1) = (3,1)$: $c_1 + c_2 = 3$ and $c_1 - c_2 = 1$, so $c_1 = 2$, $c_2 = 1$. Check: $2(1,1) + 1(1,-1) = (3,1)$. \checkmark
+\end{exbox}
+
+\textbf{A transformation in a new basis.} If $A$ is a transformation in standard coordinates, the same transformation written in basis $B$ is
+\[
+A' = B^{-1}AB .
+\]
+Read right to left: convert to standard coordinates, apply $A$, convert back. Matrices related like this are \emph{similar}: they describe the same transformation from different viewpoints, and share their determinant, trace, rank and eigenvalues. Diagonalisation (Section~\ref{sec:eig}) is the special case where $B$ is chosen to make $A'$ diagonal.
+
+% =====================================================================
+\section{Orthogonality and projections}
+% =====================================================================
+
+\subsection{Orthonormal bases and orthogonal matrices}
+Vectors $\vv{q}_1,\dots,\vv{q}_k$ are \emph{orthonormal} if $\vv{q}_i\cdot\vv{q}_j = 0$ for $i\neq j$ and each $\norm{\vv{q}_i} = 1$. Put them as columns of $Q$; then $Q^\top Q = I$. If $Q$ is square it is an \emph{orthogonal matrix}, and:
+\begin{itemize}[itemsep=2pt]
+  \item $Q^{-1} = Q^\top$ \quad(inverting is free)
+  \item $\norm{Q\vv{x}} = \norm{\vv{x}}$ and $(Q\vv{x})\cdot(Q\vv{y}) = \vv{x}\cdot\vv{y}$ \quad(lengths and angles preserved)
+  \item $\det Q = \pm 1$ \quad(rotation if $+1$, includes a reflection if $-1$)
+  \item Coordinates in an orthonormal basis are just dot products: $c_i = \vv{q}_i\cdot\vv{x}$
+\end{itemize}
+
+\subsection{Projection onto a line}
+To project $\vv{b}$ onto the line through $\vv{a}$, find the multiple $\hat{x}\vv{a}$ closest to $\vv{b}$. The error $\vv{e} = \vv{b} - \hat{x}\vv{a}$ must be perpendicular to $\vv{a}$:
+\[
+\vv{a}\cdot(\vv{b} - \hat{x}\vv{a}) = 0 \;\Longrightarrow\; \hat{x} = \frac{\vv{a}\cdot\vv{b}}{\vv{a}\cdot\vv{a}},
+\qquad
+\vv{p} = \frac{\vv{a}\cdot\vv{b}}{\vv{a}\cdot\vv{a}}\,\vv{a}.
+\]
+
+\begin{center}
+\begin{tikzpicture}[scale=1.25,>=stealth]
+  \draw[gray!60] (-0.45,-0.15) -- (4.2,1.4) node[right,black] {\small line through $\vv{a}$};
+  \draw[->,thick,blue!70!black] (0,0) -- (3,1) node[below right] {$\vv{a}$};
+  \draw[->,thick] (0,0) -- (1.5,2.5) node[above left] {$\vv{b}$};
+  \draw[->,very thick,teal!70!black] (0,0) -- (2.1,0.7) node[below,yshift=-2pt] {$\vv{p}$};
+  \draw[->,dashed,red!70!black] (2.1,0.7) -- (1.5,2.5) node[midway,right] {$\vv{e}=\vv{b}-\vv{p}$};
+  \draw (1.92,0.64) -- (1.86,0.82) -- (2.04,0.88);
+\end{tikzpicture}
+\end{center}
+
+\begin{exbox}{projection}
+Project $\vv{b} = (2,3)$ onto $\vv{a} = (1,1)$: $\hat{x} = \frac{2+3}{1+1} = \frac{5}{2}$, so $\vv{p} = (2.5, 2.5)$ and $\vv{e} = (-0.5, 0.5)$. Check $\vv{e}\cdot\vv{a} = -0.5 + 0.5 = 0$. \checkmark
+\end{exbox}
+
+\subsection{Projection onto a subspace}
+To project $\vv{b}$ onto the column space of $A$ (with independent columns), the same idea gives: the error must be perpendicular to every column, i.e.\ $A^\top(\vv{b} - A\hat{\vv{x}}) = \vv{0}$. So
+\begin{keybox}
+\[
+A^\top A\,\hat{\vv{x}} = A^\top\vv{b}, \qquad
+\vv{p} = A\hat{\vv{x}} = \underbrace{A(A^\top A)^{-1}A^\top}_{P}\,\vv{b}.
+\]
+\end{keybox}
+The projection matrix $P$ satisfies $P^2 = P$ (projecting twice changes nothing) and $P^\top = P$. If the columns are orthonormal ($A = Q$), this simplifies to $P = QQ^\top$.
+
+\subsection{Gram--Schmidt and QR}
+Gram--Schmidt turns any independent vectors into an orthonormal basis for the same span: take each vector, subtract its projections onto the previous $\vv{q}$'s, then normalise.
+\[
+\vv{w}_k = \vv{a}_k - \sum_{j<k} (\vv{q}_j\cdot\vv{a}_k)\,\vv{q}_j, \qquad \vv{q}_k = \frac{\vv{w}_k}{\norm{\vv{w}_k}}.
+\]
+
+\begin{exbox}{Gram--Schmidt}
+$\vv{a}_1 = (1,1,0)$, $\vv{a}_2 = (1,0,1)$.
+\begin{itemize}[itemsep=2pt]
+  \item $\vv{q}_1 = \vv{a}_1/\sqrt{2} = \tfrac{1}{\sqrt2}(1,1,0)$.
+  \item $\vv{q}_1\cdot\vv{a}_2 = \tfrac{1}{\sqrt2}$, so $\vv{w}_2 = (1,0,1) - \tfrac{1}{\sqrt2}\cdot\tfrac{1}{\sqrt2}(1,1,0) = (\tfrac12, -\tfrac12, 1)$.
+  \item $\norm{\vv{w}_2} = \sqrt{\tfrac14+\tfrac14+1} = \sqrt{\tfrac32}$, so $\vv{q}_2 = \tfrac{1}{\sqrt6}(1,-1,2)$.
+\end{itemize}
+Check: $\vv{q}_1\cdot\vv{q}_2 = \tfrac{1}{\sqrt{12}}(1 - 1 + 0) = 0$. \checkmark
+\end{exbox}
+Recording the steps as matrices gives the \textbf{QR decomposition} $A = QR$, with $Q$ orthonormal columns and $R$ upper triangular. This is how least squares is solved stably in practice.
+
+% =====================================================================
+\section{Least squares}\label{sec:ls}
+% =====================================================================
+
+Usually $A\vv{x} = \vv{b}$ has \emph{no} solution: more equations (data points) than unknowns (parameters). Least squares finds the $\hat{\vv{x}}$ that makes $A\hat{\vv{x}}$ as close as possible to $\vv{b}$:
+\[
+\hat{\vv{x}} = \argmin_{\vv{x}} \norm{A\vv{x} - \vv{b}}_2^2 .
+\]
+\textbf{The geometric answer:} the closest point in the column space is the projection, so $\hat{\vv{x}}$ solves the \textbf{normal equations}
+\begin{keybox}
+\[
+A^\top A\,\hat{\vv{x}} = A^\top\vv{b}.
+\]
+\end{keybox}
+(In Stage 2 you'll get the same equations by setting a gradient to zero.)
+
+\begin{exbox}{fitting a line}
+Fit $y = c + mx$ to the points $(0,1)$, $(1,2)$, $(2,2)$. Each point gives one equation $c + m x_i = y_i$:
+\[
+A = \begin{bmatrix} 1 & 0 \\ 1 & 1 \\ 1 & 2 \end{bmatrix}, \quad
+\vv{x} = \begin{bmatrix} c \\ m \end{bmatrix}, \quad
+\vv{b} = \begin{bmatrix} 1 \\ 2 \\ 2 \end{bmatrix}.
+\]
+Compute $A^\top A = \begin{bmatrix} 3 & 3 \\ 3 & 5 \end{bmatrix}$ and $A^\top\vv{b} = \begin{bmatrix} 5 \\ 6 \end{bmatrix}$. Solve $3c + 3m = 5$, $3c + 5m = 6$: subtracting gives $2m = 1$, so $m = \tfrac12$ and $c = \tfrac76$.
+
+Best-fit line: $y = \tfrac76 + \tfrac12 x$. Residuals $\vv{e} = \vv{b} - A\hat{\vv{x}} = (-\tfrac16, \tfrac13, -\tfrac16)$. Check $A^\top\vv{e} = (0, 0)$: the error is perpendicular to the column space. \checkmark
+\end{exbox}
+
+\begin{mlbox}
+This \emph{is} linear regression. With data matrix $X$ and targets $\vv{y}$, the weights are $\hat{\vv{w}} = (X^\top X)^{-1}X^\top\vv{y}$. If features are collinear, $X^\top X$ is singular. Ridge regression fixes this by solving $(X^\top X + \lambda I)\vv{w} = X^\top\vv{y}$, which is always invertible for $\lambda>0$.
+\end{mlbox}
+
+% =====================================================================
+\section{Eigenvalues and eigenvectors}\label{sec:eig}
+% =====================================================================
+
+\begin{defbox}{{Definition: eigenvector and eigenvalue}}
+A nonzero vector $\vv{v}$ is an \emph{eigenvector} of a square matrix $A$ with \emph{eigenvalue} $\lambda$ if
+\[
+A\vv{v} = \lambda\vv{v}.
+\]
+\end{defbox}
+Most vectors get knocked off their line by a transformation. Eigenvectors are the special directions that \emph{stay on their own line}: they are only stretched by $\lambda$ (flipped if $\lambda<0$).
+
+\subsection{Finding them}
+$A\vv{v} = \lambda\vv{v}$ means $(A - \lambda I)\vv{v} = \vv{0}$ with $\vv{v}\neq\vv{0}$. That needs $A - \lambda I$ to be singular:
+\begin{keybox}
+\[
+\det(A - \lambda I) = 0 \qquad\text{(the characteristic equation)}.
+\]
+Solve for $\lambda$, then for each $\lambda$ find the null space of $A - \lambda I$.
+\end{keybox}
+
+\begin{exbox}{eigen-decomposition of a $2\times2$}
+$S = \begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}$.
+\[
+\det(S - \lambda I) = (3-\lambda)^2 - 1 = \lambda^2 - 6\lambda + 8 = (\lambda - 2)(\lambda - 4) = 0 .
+\]
+\begin{itemize}[itemsep=2pt]
+  \item $\lambda = 4$: $S - 4I = \begin{bmatrix} -1 & 1 \\ 1 & -1 \end{bmatrix}$, so $v_1 = v_2$: $\vv{v} = (1,1)$.
+  \item $\lambda = 2$: $S - 2I = \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}$, so $v_1 = -v_2$: $\vv{v} = (1,-1)$.
+\end{itemize}
+Check: $S(1,1) = (4,4) = 4(1,1)$ \checkmark, and $S(1,-1) = (2,-2) = 2(1,-1)$ \checkmark.
+\end{exbox}
+
+\textbf{Two free checks:}
+\[
+\tr(A) = \sum_i a_{ii} = \sum_i \lambda_i, \qquad \det A = \prod_i \lambda_i .
+\]
+Above: $\tr S = 6 = 4 + 2$ and $\det S = 8 = 4\times2$. \checkmark
+
+\subsection{Diagonalisation}
+If $A$ ($n\times n$) has $n$ independent eigenvectors, put them in the columns of $V$ and the eigenvalues on the diagonal of $\Lambda$. Then $AV = V\Lambda$, so
+\begin{keybox}
+\[
+A = V\Lambda V^{-1}.
+\]
+\end{keybox}
+In the eigenvector basis, $A$ is just a diagonal scaling. Powers become trivial: $A^k = V\Lambda^kV^{-1}$, since the inner $V^{-1}V$ pairs cancel.
+
+\subsection{When things go wrong}
+\begin{itemize}[itemsep=3pt]
+  \item \textbf{Complex eigenvalues.} The $90^\circ$ rotation $\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$ has $\lambda^2 + 1 = 0$, so $\lambda = \pm i$. No real vector stays on its line under a rotation, so this is no surprise.
+  \item \textbf{Not enough eigenvectors.} The shear $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$ has $\lambda = 1$ twice, but its only eigenvectors are multiples of $(1,0)$. One independent eigenvector isn't enough, so it cannot be diagonalised.
+\end{itemize}
+Symmetric matrices never have either problem, which is why they're so important.
+
+\begin{mlbox}
+Eigenvectors show up in PCA (Section~\ref{sec:pca}), in PageRank (the dominant eigenvector of the link matrix), in spectral clustering, and in analysing training stability: the eigenvalues of the loss Hessian tell you how curved the loss surface is in each direction.
+\end{mlbox}
+
+% =====================================================================
+\section{Symmetric and positive definite matrices}\label{sec:sym}
+% =====================================================================
+
+\begin{theorem}[Spectral theorem]
+If $S$ is real and symmetric ($S = S^\top$), then all its eigenvalues are real, it has $n$ orthonormal eigenvectors, and
+\[
+S = Q\Lambda Q^\top, \qquad Q^\top Q = I .
+\]
+\end{theorem}
+\textit{Why eigenvectors for different eigenvalues are orthogonal:} if $S\vv{v}_1 = \lambda_1\vv{v}_1$ and $S\vv{v}_2 = \lambda_2\vv{v}_2$, then
+\[
+\lambda_1\,\vv{v}_1^\top\vv{v}_2 = (S\vv{v}_1)^\top\vv{v}_2 = \vv{v}_1^\top S^\top\vv{v}_2 = \vv{v}_1^\top S\vv{v}_2 = \lambda_2\,\vv{v}_1^\top\vv{v}_2,
+\]
+so $(\lambda_1 - \lambda_2)\,\vv{v}_1^\top\vv{v}_2 = 0$. Since $\lambda_1\neq\lambda_2$, we get $\vv{v}_1^\top\vv{v}_2 = 0$. \qed
+
+In the example above, $(1,1)\cdot(1,-1) = 0$, as promised. Normalising: $Q = \tfrac{1}{\sqrt2}\begin{bmatrix} 1 & 1 \\ 1 & -1 \end{bmatrix}$, $\Lambda = \begin{bmatrix} 4 & 0 \\ 0 & 2 \end{bmatrix}$.
+
+\subsection{Quadratic forms and definiteness}
+For symmetric $S$, the \emph{quadratic form} is $\vv{x}^\top S\vv{x}$, a number. $S$ is:
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{positive definite} if $\vv{x}^\top S\vv{x} > 0$ for all $\vv{x}\neq\vv{0}$ $\iff$ all eigenvalues $> 0$;
+  \item \textbf{positive semi-definite (PSD)} if $\vv{x}^\top S\vv{x} \ge 0$ $\iff$ all eigenvalues $\ge 0$.
+\end{itemize}
+
+\begin{exbox}{a positive definite quadratic form}
+For $S = \begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}$: $\vv{x}^\top S\vv{x} = 3x_1^2 + 2x_1x_2 + 3x_2^2$. Rewriting in the eigenvector coordinates,
+\[
+3x_1^2 + 2x_1x_2 + 3x_2^2 = 2(x_1 + x_2)^2 + (x_1 - x_2)^2 > 0 \;\text{ unless } \vv{x}=\vv{0}.
+\]
+(Expand the right side to check.) The graph is a bowl, steepest along $(1,1)$ where $\lambda = 4$.
+\end{exbox}
+
+\begin{mlbox}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Every covariance matrix is PSD.} For centred data $X_c$, $\Sigma = \frac{1}{n}X_c^\top X_c$, and $\vv{v}^\top\Sigma\vv{v} = \frac{1}{n}\norm{X_c\vv{v}}^2 \ge 0$.
+  \item $X^\top X$ (in least squares) is always PSD, and positive definite exactly when $X$ has independent columns.
+  \item A function is convex near a point when its Hessian is PSD (Stage 5), which means gradient descent can't get stuck in a bad local minimum there.
+\end{itemize}
+\end{mlbox}
+
+% =====================================================================
+\section{The singular value decomposition (SVD)}
+% =====================================================================
+
+Eigendecomposition only works for (some) square matrices. The SVD works for \emph{every} matrix, any shape.
+
+\begin{theorem}[SVD]
+Any $A\in\R^{m\times n}$ can be written
+\[
+A = U\Sigma V^\top
+\]
+where $U\in\R^{m\times m}$ and $V\in\R^{n\times n}$ are orthogonal, and $\Sigma\in\R^{m\times n}$ is diagonal with \emph{singular values} $\sigma_1\ge\sigma_2\ge\cdots\ge 0$.
+\end{theorem}
+
+\textbf{Geometric meaning:} every linear map is a \emph{rotate} ($V^\top$), then \emph{stretch along the axes} ($\Sigma$), then \emph{rotate again} ($U$). A circle always maps to an ellipse whose semi-axes have lengths $\sigma_i$.
+
+\textbf{Connection to eigenvalues:}
+\[
+A^\top A = V\Sigma^\top\Sigma V^\top, \qquad AA^\top = U\Sigma\Sigma^\top U^\top .
+\]
+So $V$ holds the eigenvectors of $A^\top A$, $U$ holds the eigenvectors of $AA^\top$, and $\sigma_i = \sqrt{\lambda_i(A^\top A)}$. Column by column, $A\vv{v}_i = \sigma_i\vv{u}_i$.
+
+\textbf{Outer-product form} (the fourth view of multiplication):
+\begin{keybox}
+\[
+A = \sigma_1\vv{u}_1\vv{v}_1^\top + \sigma_2\vv{u}_2\vv{v}_2^\top + \cdots + \sigma_r\vv{u}_r\vv{v}_r^\top, \qquad r = \rank A .
+\]
+The rank is the number of nonzero singular values.
+\end{keybox}
+
+\begin{exbox}{SVD of a $2\times2$}
+$A = \begin{bmatrix} 3 & 0 \\ 4 & 5 \end{bmatrix}$.
+\begin{enumerate}[itemsep=3pt]
+  \item $A^\top A = \begin{bmatrix} 25 & 20 \\ 20 & 25 \end{bmatrix}$. Its eigenvalues: $(25-\lambda)^2 = 400 \Rightarrow \lambda = 45, 5$.
+  \item Singular values: $\sigma_1 = \sqrt{45} = 3\sqrt5$, $\sigma_2 = \sqrt5$.
+  \item Eigenvectors of $A^\top A$: $\vv{v}_1 = \tfrac{1}{\sqrt2}(1,1)$, $\vv{v}_2 = \tfrac{1}{\sqrt2}(1,-1)$.
+  \item $\vv{u}_i = A\vv{v}_i/\sigma_i$: \;$\vv{u}_1 = \frac{(3,9)/\sqrt2}{3\sqrt5} = \tfrac{1}{\sqrt{10}}(1,3)$, \;$\vv{u}_2 = \frac{(3,-1)/\sqrt2}{\sqrt5} = \tfrac{1}{\sqrt{10}}(3,-1)$.
+\end{enumerate}
+Check: $\vv{u}_1\cdot\vv{u}_2 = \tfrac{1}{10}(3 - 3) = 0$ \checkmark, and $\sigma_1\sigma_2 = 15 = |\det A|$ \checkmark.
+\end{exbox}
+
+\subsection{Low-rank approximation}
+\begin{theorem}[Eckart--Young]
+The best rank-$k$ approximation to $A$ (in Frobenius or spectral norm) is the SVD truncated after $k$ terms:
+\[
+A_k = \sum_{i=1}^k \sigma_i\vv{u}_i\vv{v}_i^\top, \qquad \norm{A - A_k}_F = \sqrt{\sigma_{k+1}^2 + \cdots + \sigma_r^2}.
+\]
+\end{theorem}
+Here $\norm{A}_F = \sqrt{\sum_{ij}a_{ij}^2} = \sqrt{\tr(A^\top A)} = \sqrt{\sum_i\sigma_i^2}$ is the \emph{Frobenius norm}.
+
+\begin{exbox}{best rank-1 approximation}
+For the $A$ above: $A_1 = \sigma_1\vv{u}_1\vv{v}_1^\top = 3\sqrt5\cdot\frac{1}{\sqrt{20}}\begin{bmatrix} 1 \\ 3 \end{bmatrix}\begin{bmatrix} 1 & 1 \end{bmatrix} = \begin{bmatrix} 1.5 & 1.5 \\ 4.5 & 4.5 \end{bmatrix}$.
+
+Error: $A - A_1 = \begin{bmatrix} 1.5 & -1.5 \\ -0.5 & 0.5 \end{bmatrix}$, with $\norm{A - A_1}_F = \sqrt{2.25+2.25+0.25+0.25} = \sqrt5 = \sigma_2$. \checkmark
+\end{exbox}
+
+\begin{mlbox}
+Low-rank approximation is everywhere: image compression, recommender systems (matrix factorisation of the user--item matrix), latent semantic analysis, and LoRA fine-tuning of large language models, which learns weight updates of the form $\Delta W = BA$ with small rank.
+\end{mlbox}
+
+% =====================================================================
+\section{Payoff: principal component analysis (PCA)}\label{sec:pca}
+% =====================================================================
+
+\textbf{Goal:} find the directions along which the data varies most, and keep only the top few.
+
+\textbf{Recipe}, for data $X\in\R^{n\times d}$ (rows are examples):
+\begin{enumerate}[itemsep=3pt]
+  \item \textbf{Centre:} subtract the mean of each column, giving $X_c$.
+  \item \textbf{Covariance:} $\Sigma = \frac{1}{n-1}X_c^\top X_c$ (symmetric, PSD).
+  \item \textbf{Eigendecompose:} $\Sigma = Q\Lambda Q^\top$. The eigenvectors $\vv{q}_i$ are the \emph{principal directions}; $\lambda_i$ is the variance of the data along $\vv{q}_i$.
+  \item \textbf{Project:} keep the top $k$ eigenvectors $Q_k$ and compute $Z = X_cQ_k \in\R^{n\times k}$.
+\end{enumerate}
+\textbf{Fraction of variance explained} by the first $k$ components: $\dfrac{\lambda_1 + \cdots + \lambda_k}{\lambda_1 + \cdots + \lambda_d}$.
+
+\textbf{Via the SVD (how it's done in practice):} if $X_c = U S V^\top$, then
+\[
+\Sigma = \frac{1}{n-1}X_c^\top X_c = V\,\frac{S^2}{n-1}\,V^\top,
+\]
+so the principal directions are the columns of $V$ and the variances are $\sigma_i^2/(n-1)$. This avoids forming $X_c^\top X_c$, which squares the condition number and loses precision.
+
+\textbf{Why it works:} the variance of the data projected onto a unit vector $\vv{w}$ is $\vv{w}^\top\Sigma\vv{w}$. Maximising this over unit vectors gives the top eigenvector, with maximum value $\lambda_1$. (You'll prove this with Lagrange multipliers in Stage 5.)
+
+PCA uses every idea in this document: centring (vectors), covariance (matrix products, transpose), PSD and the spectral theorem, projection, and the SVD.
+
+% =====================================================================
+\section{Summary cheat sheet}
+% =====================================================================
+
+\renewcommand{\arraystretch}{1.5}
+\begin{center}
+\begin{tabular}{p{5.2cm}p{9.8cm}}
+\hline
+$A\vv{x}$ & combination of the columns of $A$, weighted by $\vv{x}$ \\
+Columns of $A$ & where the basis vectors land \\
+$AB$ & do $B$ first, then $A$ \\
+$\rank A$ & number of independent columns = dimension of the output \\
+$\rank + \text{nullity} = n$ & dimensions kept + dimensions crushed = dimensions in \\
+$\det A$ & volume scaling factor; $0 \iff$ singular \\
+$A^{-1}$ exists & $\iff \det\neq0 \iff$ full rank $\iff$ no zero eigenvalue \\
+$\vv{p} = \frac{\vv{a}^\top\vv{b}}{\vv{a}^\top\vv{a}}\vv{a}$ & projection onto a line \\
+$A^\top A\hat{\vv{x}} = A^\top\vv{b}$ & least squares (normal equations) \\
+$A\vv{v} = \lambda\vv{v}$ & directions that stay on their own line \\
+$\det(A - \lambda I) = 0$ & how to find eigenvalues \\
+$\tr = \sum\lambda_i$, \;$\det = \prod\lambda_i$ & free checks \\
+$A = V\Lambda V^{-1}$ & diagonalisation (needs $n$ independent eigenvectors) \\
+$S = Q\Lambda Q^\top$ & symmetric: real $\lambda$, orthonormal eigenvectors \\
+$A = U\Sigma V^\top$ & any matrix: rotate, stretch, rotate \\
+$A_k = \sum_{i\le k}\sigma_i\vv{u}_i\vv{v}_i^\top$ & best rank-$k$ approximation \\
+PCA & eigenvectors of the covariance = right singular vectors of $X_c$ \\
+\hline
+\end{tabular}
+\end{center}
+
+% =====================================================================
+\section{Exercises}
+% =====================================================================
+
+\begin{enumerate}[itemsep=6pt]
+  \item For $\vv{u} = (1,2,2)$ and $\vv{v} = (2,0,1)$, find $\vv{u}\cdot\vv{v}$, $\norm{\vv{u}}$, $\norm{\vv{v}}$ and $\cos\theta$.
+  \item Are $(1,0,1)$, $(0,1,1)$, $(1,1,2)$ linearly independent? What do they span?
+  \item What are the shapes of $AB$ and $BA$ if $A$ is $3\times2$ and $B$ is $2\times4$?
+  \item Find the matrix that rotates $\R^2$ by $90^\circ$ anticlockwise and then scales the $x$-axis by 2. (Careful with the order.)
+  \item A $3\times5$ matrix has rank 2. What are the dimensions of its four fundamental subspaces?
+  \item Compute $\det$ and the inverse of $\begin{bmatrix} 4 & 2 \\ 1 & 3 \end{bmatrix}$.
+  \item Project $\vv{b} = (1,2,3)$ onto the line through $\vv{a} = (1,0,1)$.
+  \item Find the eigenvalues and eigenvectors of $\begin{bmatrix} 4 & 1 \\ 2 & 3 \end{bmatrix}$. Check with trace and determinant.
+  \item Is $Q = \begin{bmatrix} 0 & 1 \\ -1 & 0 \end{bmatrix}$ orthogonal? What does it do geometrically?
+  \item What are the singular values of $\begin{bmatrix} 3 & 0 \\ 0 & -2 \end{bmatrix}$? Why are they not just the eigenvalues?
+  \item Explain why $\begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix}$ cannot be diagonalised.
+  \item Show that if $A$ has independent columns then $A^\top A$ is invertible. (Hint: show $A^\top A\vv{x} = \vv{0}$ forces $\vv{x} = \vv{0}$ by considering $\vv{x}^\top A^\top A\vv{x}$.)
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}[itemsep=6pt]
+  \item $\vv{u}\cdot\vv{v} = 2 + 0 + 2 = 4$; $\norm{\vv{u}} = 3$; $\norm{\vv{v}} = \sqrt5$; $\cos\theta = \dfrac{4}{3\sqrt5}\approx0.596$.
+  \item No: $(1,0,1) + (0,1,1) = (1,1,2)$. They span a plane in $\R^3$ (rank 2).
+  \item $AB$ is $3\times4$. $BA$ is not defined ($2\times4$ times $3\times2$: inner dimensions 4 and 3 don't match).
+  \item Rotation $R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}$ first, then scale $S = \begin{bmatrix} 2 & 0 \\ 0 & 1 \end{bmatrix}$. Combined: $SR = \begin{bmatrix} 0 & -2 \\ 1 & 0 \end{bmatrix}$.
+  \item $m=3$, $n=5$, $r=2$: column space 2 (in $\R^3$), null space $5-2 = 3$ (in $\R^5$), row space 2 (in $\R^5$), left null space $3-2 = 1$ (in $\R^3$).
+  \item $\det = 12 - 2 = 10$; inverse $= \dfrac{1}{10}\begin{bmatrix} 3 & -2 \\ -1 & 4 \end{bmatrix}$.
+  \item $\vv{a}\cdot\vv{b} = 4$, $\vv{a}\cdot\vv{a} = 2$, so $\vv{p} = 2(1,0,1) = (2,0,2)$. Error $(-1,2,1)$, and $(-1,2,1)\cdot(1,0,1) = 0$. \checkmark
+  \item $\lambda^2 - 7\lambda + 10 = 0 \Rightarrow \lambda = 5, 2$. For $\lambda=5$: $\vv{v} = (1,1)$. For $\lambda=2$: $\vv{v} = (1,-2)$. Trace $7 = 5+2$, det $10 = 5\times2$. \checkmark
+  \item Yes: $Q^\top Q = I$ and $\det Q = 1$. It rotates by $90^\circ$ \emph{clockwise}.
+  \item $\sigma = 3, 2$. Singular values are always $\ge 0$; the sign is absorbed into $U$ or $V$ (as a reflection). Eigenvalues are $3$ and $-2$.
+  \item Its only eigenvalue is $1$ (repeated), and $A - I = \begin{bmatrix} 0 & 1 \\ 0 & 0 \end{bmatrix}$ has a 1-dimensional null space. So there is only one independent eigenvector, but diagonalising needs two.
+  \item If $A^\top A\vv{x} = \vv{0}$, then $\vv{x}^\top A^\top A\vv{x} = \norm{A\vv{x}}^2 = 0$, so $A\vv{x} = \vv{0}$. Independent columns mean $\nullsp(A) = \{\vv{0}\}$, so $\vv{x} = \vv{0}$. Hence $A^\top A$ has a trivial null space and is invertible. \qed
+\end{enumerate}
+
+% =====================================================================
+\section{Companion code}
+% =====================================================================
+
+\texttt{stage1\_numpy.py}, in the same folder, implements every worked example from scratch and checks it against NumPy:
+\begin{enumerate}[itemsep=1pt]
+  \item matrix multiplication with three loops (the $\sum$ formula),
+  \item Gaussian elimination with partial pivoting,
+  \item rank and null space,
+  \item projection onto a line,
+  \item least squares (normal equations vs \texttt{np.linalg.lstsq}),
+  \item Gram--Schmidt,
+  \item eigendecomposition with the trace and determinant checks,
+  \item SVD and the best rank-1 approximation,
+  \item PCA from scratch on synthetic 2D data.
+\end{enumerate}
+Change the numbers, break things, and predict the output before you run it.
+
+\end{document}
