@@ -35,6 +35,15 @@ net = lambda x: relu(3 * x) - 2
 print("tiny network at x = 2 and x = -1:", net(2), net(-1))
 
 
+section("ReLU")
+print("ReLU(5, 0.3, 0, -3) =", relu(np.array([5, 0.3, 0, -3])))
+f1, f2, f3 = (lambda x: 3 * x), (lambda z: 2 * z - 1), (lambda h: -h + 4)
+xs = np.array([-1.0, 0.0, 1.0, 2.0])
+print("three linear layers:", f3(f2(f1(xs))), " = -6x + 5:", -6 * xs + 5)
+print("|x| from ReLUs:", relu(xs) + relu(-xs))
+bump = lambda x: relu(x) - 2 * relu(x - 1) + relu(x - 2)
+print("bump at x = 0, 0.5, 1, 1.5, 2, 3:", bump(np.array([0, 0.5, 1, 1.5, 2, 3])))
+
 # 2. Exponentials and logs
 section("Exponentials and logs")
 print("2^3 * 2^4 =", 2**3 * 2**4, "= 2^7 =", 2**7)

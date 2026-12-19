@@ -4,6 +4,7 @@
 \usepackage{enumitem}
 \usepackage[hidelinks]{hyperref}
 \usepackage{xcolor}
+\usepackage{tikz}
 \usepackage{tcolorbox}
 \tcbuselibrary{skins,breakable}
 
@@ -117,6 +118,86 @@ $f^{-1}$ is the inverse of $f$ if it undoes it: $f^{-1}\big(f(x)\big) = x$ for e
 \begin{warnbox}
 $f^{-1}(x)$ is the inverse function, \emph{not} $\dfrac{1}{f(x)}$. For $f(x) = 2x+1$: $f^{-1}(3) = 1$, but $\dfrac{1}{f(3)} = \dfrac{1}{7}$.
 \end{warnbox}
+
+\subsection{Piecewise functions and ReLU}
+A \emph{piecewise} function uses different rules on different parts of its domain. The most important one in deep learning is ReLU.
+
+\begin{defbox}{Definition: ReLU (rectified linear unit)}
+\[
+\text{ReLU}(z) = \max(0, z) = \begin{cases} z & \text{if } z > 0, \\ 0 & \text{if } z \le 0. \end{cases}
+\]
+Positive inputs pass through unchanged; negative inputs are cut to zero.
+\end{defbox}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.8,>=stealth]
+  \draw[->,gray] (-3.2,0) -- (3.4,0) node[right,black] {$z$};
+  \draw[->,gray] (0,-0.6) -- (0,3.4) node[above,black] {$\text{ReLU}(z)$};
+  \foreach \x in {-3,-2,-1,1,2,3} \draw[gray] (\x,0.08) -- (\x,-0.08) node[below,black,font=\small] {$\x$};
+  \draw[very thick,blue!70!black] (-3,0) -- (0,0) -- (3,3);
+  \node[font=\small] at (-1.6,0.45) {flat: output $0$};
+  \node[font=\small,anchor=west] at (2.0,1.3) {slope 1: output $z$};
+\end{tikzpicture}
+\end{center}
+
+\begin{exbox}{evaluating ReLU}
+\[
+\text{ReLU}(5) = 5, \qquad \text{ReLU}(0.3) = 0.3, \qquad \text{ReLU}(0) = 0, \qquad \text{ReLU}(-3) = 0.
+\]
+On a vector it acts element by element: $\text{ReLU}(2, -1, 0.5, -4) = (2, 0, 0.5, 0)$.
+\end{exbox}
+
+\subsubsection*{The point of ReLU: bends}
+A layer of a network computes $w x + b$, a straight line. Composing straight lines only ever gives another straight line:
+
+\begin{exbox}{stacking linear functions collapses}
+Take $f_1(x) = 3x$, then $f_2(z) = 2z - 1$, then $f_3(h) = -h + 4$:
+\[
+f_3\big(f_2(f_1(x))\big) = -(2(3x) - 1) + 4 = -6x + 5.
+\]
+Three ``layers'', but the result is one straight line: a single layer could have done the same job. Depth adds nothing without something non-linear in between.
+\end{exbox}
+
+ReLU is the cheapest possible non-linearity: a single bend at $0$. Shift it and scale it, and you can put a bend anywhere, with any angle. Add several together and you can build any shape made of straight pieces.
+
+\begin{exbox}{building shapes from ReLUs}
+\textbf{Absolute value.} $|x| = \text{ReLU}(x) + \text{ReLU}(-x)$. At $x = 3$: $3 + 0 = 3$. At $x = -3$: $0 + 3 = 3$. \checkmark
+
+\textbf{A bump.} Three shifted ReLUs make a triangle:
+\[
+b(x) = \text{ReLU}(x) - 2\,\text{ReLU}(x - 1) + \text{ReLU}(x - 2).
+\]
+Piece by piece:
+\[
+b(x) = \begin{cases}
+0 & x \le 0 \\
+x & 0 \le x \le 1 \\
+x - 2(x-1) = 2 - x & 1 \le x \le 2 \\
+x - 2(x-1) + (x-2) = 0 & x \ge 2
+\end{cases}
+\]
+So $b(0) = 0$, $b(1) = 1$, $b(1.5) = 0.5$, $b(2) = 0$: a triangle of height 1 sitting on $[0, 2]$.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.8,>=stealth]
+  \draw[->,gray] (-1.2,0) -- (3.6,0) node[right,black] {$x$};
+  \draw[->,gray] (0,-0.4) -- (0,1.7) node[above,black] {$b(x)$};
+  \foreach \x in {1,2,3} \draw[gray] (\x,0.08) -- (\x,-0.08) node[below,black,font=\small] {$\x$};
+  \draw[gray] (0.08,1) -- (-0.08,1) node[left,black,font=\small] {$1$};
+  \draw[very thick,orange!70!black] (-1,0) -- (0,0) -- (1,1) -- (2,0) -- (3.3,0);
+\end{tikzpicture}
+\end{center}
+\end{exbox}
+
+\textbf{Why this matters.} Put bumps like this side by side, each scaled to a different height, and you can trace out \emph{any} curve, as closely as you like, using enough of them. A neural network with ReLU layers learns where to put the bends (through the shifts, which are the biases) and how steep to make each piece (through the scales, which are the weights). This is the intuition behind the \emph{universal approximation theorem}.
+
+\begin{mlbox}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Why ReLU, not sigmoid?} Its slope is exactly 1 for positive inputs, so gradients pass through many layers without shrinking. Sigmoid's slope is at most $0.25$, so gradients shrink with every layer: the \emph{vanishing gradient} problem (Stage 2).
+  \item \textbf{It's cheap:} one comparison, no exponentials.
+  \item \textbf{Weakness:} a unit whose input is always negative outputs 0 and has slope 0, so it stops learning (a ``dead'' ReLU). Variants such as Leaky ReLU, $\max(0.01z, z)$, and GELU, used in transformers, smooth this out.
+\end{itemize}
+\end{mlbox}
 
 \subsection{Monotonic functions}
 \begin{defbox}{Definition: strictly increasing}
@@ -490,6 +571,7 @@ This used every section: functions ($L$ maps $\theta$ to a number), exponents an
 $f:\R^n\to\R$ & $n$ numbers in, one number out \\
 $(f\circ g)(x) = f(g(x))$ & apply $g$ first; order matters \\
 $f^{-1}(f(x)) = x$ & needs $f$ one-to-one; $f^{-1}\ne 1/f$ \\
+$\text{ReLU}(z) = \max(0,z)$ & one bend; sums of ReLUs build any piecewise-linear shape \\
 strictly increasing $g$ & $\argmax f = \argmax g(f)$ \\
 $a^ma^n = a^{m+n}$, \;$(a^m)^n = a^{mn}$ & exponent rules \\
 $\log_b x = y \iff b^y = x$ & log is the inverse of exp \\
@@ -523,6 +605,7 @@ $\Rightarrow$ vs $\iff$ & one way vs both ways \\
   \item Compute the MSE for $\vv{y} = (1,2,3)$ and $\hat{\vv{y}} = (1,3,5)$.
   \item Prove by induction that $\displaystyle\sum_{i=1}^n (2i - 1) = n^2$ (the sum of the first $n$ odd numbers).
   \item Is ``$x^2 > 0 \Rightarrow x > 0$'' true? Give a reason or a counterexample.
+  \item Compute $\text{ReLU}(2x - 3)$ at $x = 0, 1, 2, 3$. Then write $f(x) = \text{ReLU}(x) + \text{ReLU}(-x)$ without ReLU.
 \end{enumerate}
 
 \subsection*{Answers}
@@ -539,6 +622,7 @@ $\Rightarrow$ vs $\iff$ & one way vs both ways \\
   \item $\tfrac13\big[0^2 + 1^2 + 2^2\big] = \tfrac53 \approx 1.667$.
   \item Base: $n=1$ gives $1 = 1^2$. \checkmark\; Step: assuming $\sum_{i=1}^n(2i-1) = n^2$, adding the next odd number gives $n^2 + (2(n+1) - 1) = n^2 + 2n + 1 = (n+1)^2$. $\square$
   \item False. Counterexample: $x = -1$ gives $x^2 = 1 > 0$ but $x < 0$.
+  \item $2x - 3 = -3, -1, 1, 3$, so ReLU gives $0, 0, 1, 3$. And $f(x) = |x|$.
 \end{enumerate}
 
 % =====================================================================
@@ -548,6 +632,7 @@ $\Rightarrow$ vs $\iff$ & one way vs both ways \\
 \texttt{stage0\_numpy.py}, in the same folder, reproduces every worked example:
 \begin{enumerate}[itemsep=1pt]
   \item composition, inverses and the tiny ReLU network,
+  \item ReLU, stacked linear layers collapsing, and building $|x|$ and a bump from ReLUs,
   \item exponent and log rules, change of base, and $e$ appearing from $(1+1/n)^n$,
   \item underflow: a product of 400 probabilities vs the sum of their logs,
   \item sigmoid, naive softmax overflowing, stable softmax and log-sum-exp,
