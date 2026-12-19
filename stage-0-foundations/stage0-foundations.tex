@@ -5,6 +5,9 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{xcolor}
 \usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{positioning,decorations.pathreplacing}
 \usepackage{tcolorbox}
 \tcbuselibrary{skins,breakable}
 
@@ -17,6 +20,8 @@
 
 % ---------- notation ----------
 \newcommand{\R}{\mathbb{R}}
+\newenvironment{fig}[1]{\begin{center}\def\figcap{#1}}{\par\smallskip{\small\itshape\figcap}\end{center}}
+\pgfplotsset{every axis/.append style={axis on top,axis lines=middle,width=7cm,height=5cm,tick label style={font=\scriptsize},label style={font=\small},legend style={font=\scriptsize,draw=none,fill=white,fill opacity=0.85,text opacity=1}}}
 \newcommand{\vv}[1]{\mathbf{#1}}
 \DeclareMathOperator*{\argmax}{arg\,max}
 \DeclareMathOperator*{\argmin}{arg\,min}
@@ -83,6 +88,19 @@ So $\ln 0$ and $\ln(-1)$ are undefined. NumPy returns \texttt{-inf} and \texttt{
 \]
 \end{keybox}
 
+\begin{fig}{Composition is a pipeline: the output of $g$ becomes the input of $f$.}
+\begin{tikzpicture}[>=stealth,box/.style={draw,thick,rounded corners,minimum width=1.4cm,minimum height=0.8cm,fill=teal!6}]
+  \node (x) {$x$};
+  \node[box,right=1.1cm of x] (g) {$g$};
+  \node[box,right=1.6cm of g] (f) {$f$};
+  \node[right=1.1cm of f] (out) {$f(g(x))$};
+  \draw[->,thick] (x) -- (g);
+  \draw[->,thick] (g) -- node[above,font=\small] {$g(x)$} (f);
+  \draw[->,thick] (f) -- (out);
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror},thick,gray] ([yshift=-6pt]g.south west) -- node[below=5pt,font=\small,black] {$f\circ g$} ([yshift=-6pt]f.south east);
+\end{tikzpicture}
+\end{fig}
+
 \begin{exbox}{composition, and why order matters}
 Let $g(x) = 2x + 1$ and $f(x) = x^2$. Then
 \[
@@ -114,6 +132,28 @@ $f^{-1}$ is the inverse of $f$ if it undoes it: $f^{-1}\big(f(x)\big) = x$ for e
 
 \textbf{A famous pair.} $e^x$ and $\ln x$ undo each other: $\ln(e^x) = x$ and $e^{\ln x} = x$ for $x > 0$.
 \end{exbox}
+
+\begin{fig}{Left: a function and its inverse are mirror images in the line $y = x$. Right: $x^2$ fails the horizontal-line test, since the line $y = 4$ hits it twice, so it has no inverse on all of $\R$.}
+\begin{tikzpicture}
+\begin{axis}[width=5.6cm,height=5.6cm,xmin=-3,xmax=4.5,ymin=-3,ymax=4.5,xlabel=$x$,ylabel=$y$,xtick={-2,2},ytick={-2,2},legend style={at={(0.5,-0.08)},anchor=north,legend columns=1}]
+  \addplot[blue!70!black,very thick,domain=-3:1.75] {2*x+1}; \addlegendentry{$f(x)=2x+1$}
+  \addplot[orange!80!black,very thick,domain=-3:4.5] {(x-1)/2}; \addlegendentry{$f^{-1}(x)=\frac{x-1}{2}$}
+  \addplot[gray,dashed,domain=-3:4.5] {x}; \addlegendentry{$y=x$}
+  \addplot[only marks,mark=*,mark size=1.5pt,blue!70!black] coordinates {(1,3)};
+  \addplot[only marks,mark=*,mark size=1.5pt,orange!80!black] coordinates {(3,1)};
+  \node[font=\scriptsize,anchor=west] at (axis cs:1.15,3) {$(1,3)$};
+  \node[font=\scriptsize,anchor=south east] at (axis cs:2.9,1.15) {$(3,1)$};
+\end{axis}
+\end{tikzpicture}\hspace{0.6cm}
+\begin{tikzpicture}
+\begin{axis}[width=5.6cm,height=5.6cm,xmin=-3,xmax=3,ymin=-1,ymax=7,xlabel=$x$,ylabel=$y$,ytick={2,6},xtick={-2,2}]
+  \addplot[blue!70!black,very thick,domain=-2.6:2.6,samples=60] {x^2};
+  \addplot[red!70!black,dashed,thick,domain=-3:3] {4};
+  \addplot[only marks,mark=*,mark size=1.8pt,red!70!black] coordinates {(-2,4) (2,4)};
+  \node[font=\scriptsize,red!70!black,anchor=south] at (axis cs:-1,4.05) {$y=4$};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
 
 \begin{warnbox}
 $f^{-1}(x)$ is the inverse function, \emph{not} $\dfrac{1}{f(x)}$. For $f(x) = 2x+1$: $f^{-1}(3) = 1$, but $\dfrac{1}{f(3)} = \dfrac{1}{7}$.
@@ -208,6 +248,16 @@ $f$ is \emph{strictly increasing} if $a < b$ always gives $f(a) < f(b)$. It pres
 $e^x$, $\ln x$, $\sigma(z)$ and $2x+1$ are strictly increasing. $x^2$ is not on all of $\R$ ($-3 < 1$ but $9 > 1$), though it is on $x\ge0$. ReLU is increasing but not \emph{strictly}: it is flat for $z\le0$.
 \end{exbox}
 
+\begin{fig}{Strictly increasing functions always climb as you move right. $x^2$ goes down, then up.}
+\begin{tikzpicture}
+\begin{axis}[width=7cm,height=5.5cm,xmin=-2.5,xmax=2.5,ymin=-2,ymax=4.5,xlabel=$x$,legend style={at={(1.04,0.5)},anchor=west}]
+  \addplot[blue!70!black,very thick,domain=-2.5:1.5,samples=60] {exp(x)}; \addlegendentry{$e^x$ (increasing)}
+  \addplot[teal!70!black,very thick,domain=0.1:2.5,samples=60] {ln(x)}; \addlegendentry{$\ln x$ (increasing)}
+  \addplot[red!70!black,very thick,dashed,domain=-2.1:2.1,samples=60] {x^2}; \addlegendentry{$x^2$ (not monotonic)}
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+
 \begin{mlbox}
 If $g$ is strictly increasing, then $\argmax_\theta f(\theta) = \argmax_\theta g\big(f(\theta)\big)$: applying $g$ changes the values but not \emph{where} the maximum is. This is the single fact that justifies maximising log-likelihoods instead of likelihoods (Section~\ref{sec:mle}).
 \end{mlbox}
@@ -229,6 +279,18 @@ a^m a^n = a^{m+n}, \qquad \frac{a^m}{a^n} = a^{m-n}, \qquad (a^m)^n = a^{mn}, \q
 \]
 \end{exbox}
 
+\begin{fig}{Exponentials. Base above 1: growth; base below 1: decay. All pass through $(0,1)$ because $a^0 = 1$, and all stay above zero.}
+\begin{tikzpicture}
+\begin{axis}[width=7.5cm,height=5.5cm,xmin=-3,xmax=3,ymin=0,ymax=8,xlabel=$x$,legend style={at={(1.04,0.5)},anchor=west}]
+  \addplot[blue!70!black,very thick,domain=-3:3,samples=60] {2^x}; \addlegendentry{$2^x$}
+  \addplot[teal!70!black,very thick,domain=-3:2.08,samples=60] {exp(x)}; \addlegendentry{$e^x$}
+  \addplot[orange!80!black,very thick,domain=-3:3,samples=60] {0.5^x}; \addlegendentry{$(1/2)^x$}
+  \addplot[only marks,mark=*,mark size=1.6pt] coordinates {(0,1)};
+  \node[font=\scriptsize,anchor=west] (lab) at (axis cs:0.7,0.4) {$(0,1)$}; \draw[->,thin] (lab.west) -- (axis cs:0.08,0.93);
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+
 \subsection{The number $e$}
 \begin{defbox}{Definition: Euler's number}
 \[
@@ -243,6 +305,16 @@ $e^x$ is special because it is its own derivative: its slope at every point equa
 \]
 (Think of compound interest at 100\% a year, compounded ever more often.)
 \end{exbox}
+
+\begin{fig}{$(1 + 1/n)^n$ creeps up towards $e \approx 2.718$ as $n$ grows, but never passes it.}
+\begin{tikzpicture}
+\begin{axis}[axis lines=left,width=8cm,height=5cm,xmode=log,xmin=0.7,xmax=2e6,ymin=1.9,ymax=2.85,xlabel=$n$,ylabel={$(1+1/n)^n$},ylabel style={rotate=0,at={(axis description cs:-0.02,1.08)},anchor=south}]
+  \addplot[gray,dashed,thick,domain=0.7:2e6] {2.71828};
+  \node[font=\scriptsize,anchor=south east] at (axis cs:1.5e6,2.72) {$e$};
+  \addplot[blue!70!black,thick,mark=*,mark size=1.5pt] coordinates {(1,2) (2,2.25) (5,2.48832) (10,2.59374) (100,2.70481) (1000,2.71692) (10000,2.71815) (1000000,2.71828)};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
 
 \subsection{Logarithms}
 \begin{defbox}{Definition: logarithm}
@@ -279,6 +351,22 @@ $\ln x = \log_e x$ is the \emph{natural} log. In ML papers, $\log$ means $\ln$ u
 \textbf{Solving for an exponent.} $e^{2x} = 7 \;\Rightarrow\; 2x = \ln 7 \;\Rightarrow\; x = \tfrac{1}{2}\ln 7 \approx 0.973$.
 \end{exbox}
 
+\begin{fig}{$\ln x$ is only defined for $x > 0$. It crosses zero at $x = 1$, is negative between 0 and 1 (so the log of any probability is $\le 0$), and plunges to $-\infty$ as $x \to 0$.}
+\begin{tikzpicture}
+\begin{axis}[yticklabel style={fill=white,inner sep=1pt},width=8.5cm,height=5.5cm,xmin=-1,xmax=6,ymin=-4,ymax=2.5,xlabel=$x$,ylabel=$y$,ytick={-3,-2,-1,1,2},xtick={1,2,3,4,5,6}]
+  \fill[red!8] (axis cs:-1,-4) rectangle (axis cs:0,2.5);
+  \node[font=\tiny,red!60!black,align=center] at (axis cs:-0.5,2.0) {undefined\\$x\le0$};
+  \fill[blue!6] (axis cs:0,-4) rectangle (axis cs:1,2.5);
+  \node[font=\scriptsize,blue!60!black,align=left,anchor=west] at (axis cs:1.15,-2.6) {$0 < x < 1$: probabilities live here,\\and their logs are negative};
+  \draw[->,blue!60!black] (axis cs:1.12,-2.6) -- (axis cs:0.6,-2.6);
+  \addplot[blue!70!black,very thick,domain=0.02:6,samples=120] {ln(x)};
+  \addplot[only marks,mark=*,mark size=1.6pt] coordinates {(1,0) (2.71828,1)};
+  \node[font=\scriptsize,anchor=south east] at (axis cs:0.95,0.05) {$(1,0)$};
+  \node[font=\scriptsize,anchor=south east] at (axis cs:2.7,1.05) {$(e,1)$};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+
 \begin{warnbox}
 \[
 \log(a + b) \neq \log a + \log b.
@@ -293,6 +381,23 @@ Multiply 400 probabilities of $0.1$ each: $0.1^{400} = 10^{-400}$. That is small
 \ln\big(0.1^{400}\big) = 400\ln 0.1 \approx -921.03.
 \]
 \end{exbox}
+
+\begin{fig}{Multiplying more and more probabilities of 0.1. The product (left, log scale) crashes towards zero and hits the float limit around $n = 308$; the sum of logs (right) just goes down in a straight line.}
+\begin{tikzpicture}
+\begin{axis}[axis lines=left,width=6.4cm,height=5cm,ymode=log,xmin=0,xmax=400,ymin=1e-330,ymax=10,xlabel={$n$},title={\small $0.1^n$},ytick={1,1e-100,1e-200,1e-300}]
+  \addplot[blue!70!black,very thick,domain=0:308,samples=50] {10^(-x)};
+  \addplot[red!70!black,dashed,thick] coordinates {(308,1e-330) (308,10)};
+  \node[font=\scriptsize,red!70!black,anchor=east,align=right] at (axis cs:300,1e-40) {here it\\becomes 0};
+\end{axis}
+\end{tikzpicture}\hspace{0.4cm}
+\begin{tikzpicture}
+\begin{axis}[axis lines=left,width=6.4cm,height=5cm,xmin=0,xmax=400,ymin=-1050,ymax=0,ytick={-800,-400,0},xlabel={$n$},title={\small $n \ln 0.1$}]
+  \addplot[teal!70!black,very thick,domain=0:400] {x*ln(0.1)};
+  \addplot[only marks,mark=*,mark size=1.6pt] coordinates {(400,-921.03)};
+  \node[font=\scriptsize,anchor=east] at (axis cs:385,-935) {$-921.03$};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
 
 \begin{mlbox}
 \begin{itemize}[leftmargin=*,itemsep=2pt]
@@ -318,6 +423,21 @@ Sigmoid turns one score into a probability; softmax turns a vector of scores int
 \]
 Notice $\sigma(-2) = 1 - \sigma(2)$. This holds for every $z$: $1 - \frac{1}{1+e^{-z}} = \frac{e^{-z}}{1+e^{-z}} = \frac{1}{e^{z}+1} = \sigma(-z)$.
 
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=8.5cm,height=5cm,xmin=-6,xmax=6,ymin=-0.1,ymax=1.15,xlabel=$z$,ylabel={$\sigma(z)$},ytick={0,0.5,1}]
+  \addplot[gray,dashed,domain=-6:6] {1};
+  \addplot[blue!70!black,very thick,domain=-6:6,samples=100] {1/(1+exp(-x))};
+  \addplot[only marks,mark=*,mark size=1.6pt] coordinates {(0,0.5) (2,0.8808) (-2,0.1192)};
+  \node[font=\scriptsize,anchor=south east] at (axis cs:-0.1,0.52) {$(0,0.5)$};
+  \node[font=\scriptsize,anchor=north west] at (axis cs:2.1,0.86) {$(2,0.881)$};
+  \node[font=\scriptsize,anchor=south east] at (axis cs:-2.1,0.13) {$(-2,0.119)$};
+\end{axis}
+\end{tikzpicture}
+
+{\small\itshape The sigmoid: an S-curve that squashes every real number into $(0,1)$. It never reaches 0 or 1.}
+\end{center}
+
 \textbf{Softmax.} For $\vv{z} = (1, 2, 3)$:
 \[
 e^1\approx2.718,\quad e^2\approx7.389,\quad e^3\approx20.086,\qquad \text{total}\approx30.193,
@@ -326,6 +446,20 @@ e^1\approx2.718,\quad e^2\approx7.389,\quad e^3\approx20.086,\qquad \text{total}
 \operatorname{softmax}(\vv{z}) \approx (0.090,\; 0.245,\; 0.665).
 \]
 \end{exbox}
+
+\begin{fig}{Softmax turns raw scores (left) into probabilities that sum to 1 (right). Each step up in score multiplies the share by $e \approx 2.7$.}
+\begin{tikzpicture}
+\begin{axis}[axis lines=left,ybar,width=5.4cm,height=4.6cm,bar width=16pt,ymin=0,ymax=3.6,symbolic x coords={class 1,class 2,class 3},xtick=data,title={\small scores $\vv{z}$},nodes near coords,nodes near coords style={font=\scriptsize},enlarge x limits=0.3]
+  \addplot[fill=gray!40,draw=gray!70!black] coordinates {(class 1,1) (class 2,2) (class 3,3)};
+\end{axis}
+\end{tikzpicture}
+\raisebox{1.8cm}{$\xrightarrow{\;\text{softmax}\;}$}
+\begin{tikzpicture}
+\begin{axis}[axis lines=left,ybar,width=5.4cm,height=4.6cm,bar width=16pt,ymin=0,ymax=0.8,symbolic x coords={class 1,class 2,class 3},xtick=data,title={\small probabilities},nodes near coords,nodes near coords style={font=\scriptsize,/pgf/number format/fixed,/pgf/number format/precision=3},enlarge x limits=0.3]
+  \addplot[fill=blue!35,draw=blue!70!black] coordinates {(class 1,0.090) (class 2,0.245) (class 3,0.665)};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
 
 \textbf{The stability trick.} Softmax doesn't change if you subtract the same constant from every score, because the $e^{-c}$ cancels top and bottom:
 \[
@@ -404,6 +538,22 @@ For $\vv{a} = (1,2)$, $\vv{b} = (3,4)$: the left side is $3 + 8 = 11$, the right
 \]
 \end{exbox}
 
+\begin{fig}{Mean squared error, pictured: the errors are the vertical gaps between data (dots) and a model's predictions (line). MSE averages the squares of those gaps.}
+\begin{tikzpicture}
+\begin{axis}[axis lines=left,width=8cm,height=5.2cm,xmin=0,xmax=5,ymin=0,ymax=5,xlabel=$x$,ylabel=$y$]
+  \addplot[blue!70!black,thick,domain=0:5] {0.6*x+1}; 
+  \addplot[only marks,mark=*,mark size=2pt,black] coordinates {(0.5,2) (1.5,1.4) (2.5,3.6) (3.5,2.4) (4.5,4.4)};
+  \draw[red!70!black,thick] (axis cs:0.5,2) -- (axis cs:0.5,1.3);
+  \draw[red!70!black,thick] (axis cs:1.5,1.4) -- (axis cs:1.5,1.9);
+  \draw[red!70!black,thick] (axis cs:2.5,3.6) -- (axis cs:2.5,2.5);
+  \draw[red!70!black,thick] (axis cs:3.5,2.4) -- (axis cs:3.5,3.1);
+  \draw[red!70!black,thick] (axis cs:4.5,4.4) -- (axis cs:4.5,3.7);
+  \node[font=\scriptsize,red!70!black,anchor=west] at (axis cs:2.55,3.1) {$y_i - \hat{y}_i$};
+  \node[font=\scriptsize,blue!70!black,anchor=south] at (axis cs:4.2,4.6) {model $\hat{y}$};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+
 \begin{mlbox}
 In NumPy you almost never write these loops. \texttt{np.sum(x)}, \texttt{np.mean(x)}, \texttt{w @ x} and \texttt{np.mean((y - y\_hat)**2)} do the same sums, vectorised, often 100 times faster. Reading $\sum$ fluently is mostly about translating between the formula and that one line of code.
 \end{mlbox}
@@ -470,6 +620,30 @@ A\cup B = \{1,2,3,4\}, \qquad A\cap B = \{2,3\}, \qquad A \cap \{7,8\} = \emptys
 \textbf{Intervals.} Sigmoid outputs lie in $(0,1)$: it gets arbitrarily close to 0 and 1 but never reaches them. A probability lies in $[0,1]$.
 \end{exbox}
 
+\begin{fig}{Left: union and intersection of $A = \{1,2,3\}$ and $B = \{2,3,4\}$. Right: open and closed intervals; a hollow dot means the end is excluded.}
+\begin{tikzpicture}
+  \fill[blue!20] (0,0) circle (1.3);
+  \fill[orange!25] (1.5,0) circle (1.3);
+  \begin{scope} \clip (0,0) circle (1.3); \fill[teal!35] (1.5,0) circle (1.3); \end{scope}
+  \draw[thick] (0,0) circle (1.3) (1.5,0) circle (1.3);
+  \node at (-0.9,1.25) {$A$}; \node at (2.4,1.25) {$B$};
+  \node at (-0.45,0) {$1$}; \node at (0.75,0.3) {$2$}; \node at (0.75,-0.3) {$3$}; \node at (1.95,0) {$4$};
+  \node[font=\scriptsize,align=center] at (0.75,-1.75) {$A\cap B = \{2,3\}$ (middle)\\ $A\cup B = \{1,2,3,4\}$ (everything)};
+\end{tikzpicture}\hspace{1cm}
+\begin{tikzpicture}[>=stealth]
+  \draw[->] (-3,1.2) -- (3,1.2) node[right,font=\small] {$\R$};
+  \foreach \x in {-2,0,2} \draw (\x,1.1) -- (\x,1.3) node[above,font=\scriptsize] {$\x$};
+  \draw[blue!70!black,line width=2.5pt] (-2,1.2) -- (2,1.2);
+  \draw[blue!70!black,thick,fill=white] (-2,1.2) circle (3pt) (2,1.2) circle (3pt);
+  \node[font=\scriptsize,anchor=north] at (0,1.0) {$(-2,2) = \{x : x^2 < 4\}$};
+  \draw[->] (-3,-0.4) -- (3,-0.4) node[right,font=\small] {$\R$};
+  \foreach \x in {0,1} \draw (\x*2,-0.5) -- (\x*2,-0.3) node[above,font=\scriptsize] {$\x$};
+  \draw[teal!70!black,line width=2.5pt] (0,-0.4) -- (2,-0.4);
+  \fill[teal!70!black] (0,-0.4) circle (3pt) (2,-0.4) circle (3pt);
+  \node[font=\scriptsize,anchor=north] at (1,-0.6) {$[0,1]$: where probabilities live};
+\end{tikzpicture}
+\end{fig}
+
 \begin{exbox}{logic}
 \textbf{Quantifiers.} ``$\forall x\in\R,\; x^2\ge 0$'' is true. ``$\exists x\in\R,\; x^2 = 2$'' is true (take $x = \sqrt2$). ``$\exists x\in\R,\; x^2 = -1$'' is false.
 
@@ -484,6 +658,19 @@ For $L(\theta) = (\theta - 3)^2 + 1$:
 \min_\theta L(\theta) = 1 \quad\text{(the lowest value)}, \qquad \argmin_\theta L(\theta) = 3 \quad\text{(where it happens)}.
 \]
 \end{exbox}
+
+\begin{fig}{The minimum is a height on the vertical axis; the argmin is a position on the horizontal axis.}
+\begin{tikzpicture}
+\begin{axis}[axis lines=left,width=8cm,height=5.2cm,xmin=0,xmax=6,ymin=0,ymax=8,xlabel=$\theta$,ylabel={$L(\theta)$},xtick={0,1,2,3,4,5,6},ytick={0,1,4,8}]
+  \addplot[blue!70!black,very thick,domain=0.2:5.8,samples=80] {(x-3)^2+1};
+  \addplot[only marks,mark=*,mark size=2pt,red!70!black] coordinates {(3,1)};
+  \draw[red!70!black,dashed] (axis cs:3,1) -- (axis cs:3,0);
+  \draw[red!70!black,dashed] (axis cs:3,1) -- (axis cs:0,1);
+  \node[font=\scriptsize,red!70!black,anchor=north west] at (axis cs:3.05,0.95) {argmin $= 3$};
+  \node[font=\scriptsize,red!70!black,anchor=south west] at (axis cs:0.05,1.05) {min $= 1$};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
 
 \begin{mlbox}
 Training a model is written $\hat{\boldsymbol\theta} = \argmin_{\boldsymbol\theta} L(\boldsymbol\theta)$: you want the best \emph{parameters}, not the best loss value. Papers also use set notation constantly: a dataset is $\mathcal{D} = \{(\vv{x}_i, y_i)\}_{i=1}^n$, and $\vv{x}\in\R^d$ tells you the shape of an input.
@@ -517,6 +704,15 @@ A proof is an argument that a statement is true in \emph{every} case, not just t
   which is the formula for $n+1$. So it holds for every $n$. $\square$
 \end{itemize}
 \end{exbox}
+
+\begin{fig}{Why $1 + 2 + 3 + 4 = \frac{4\cdot5}{2}$: two copies of the staircase (blue and orange) fit together into a $4\times5$ rectangle, so one staircase is half of it.}
+\begin{tikzpicture}[scale=0.55]
+  \foreach \c in {1,...,4} { \foreach \r in {1,...,\c} { \draw[fill=blue!30] (\c-1,\r-1) rectangle (\c,\r); } }
+  \foreach \c in {1,...,4} { \foreach \r in {\c,...,4} { \draw[fill=orange!35] (\c-1,\r) rectangle (\c,\r+1); } }
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (0,-0.2) -- node[below=4pt,font=\small] {$n = 4$} (4,-0.2);
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (4.2,0) -- node[right=4pt,font=\small] {$n+1 = 5$} (4.2,5);
+\end{tikzpicture}
+\end{fig}
 
 \begin{keybox}
 \textbf{How to read a proof.}
@@ -557,6 +753,24 @@ L(\theta) = \prod_{i=1}^{5} p(x_i \mid \theta) = \theta^3 (1-\theta)^2
 \]
 $0.6$ beats its neighbours. You'll prove it's the exact maximum with a derivative in Stage 2.
 \end{exbox}
+
+\begin{fig}{The likelihood $L(\theta)$ (left) and the log-likelihood $\log L(\theta)$ (right) have different heights and shapes, but their peaks are at the same place, $\theta = 0.6$, because log is strictly increasing.}
+\begin{tikzpicture}
+\begin{axis}[axis lines=left,width=6.4cm,height=5cm,xmin=0,xmax=1,ymin=0,ymax=0.04,xlabel=$\theta$,title={\small $L(\theta) = \theta^3(1-\theta)^2$},scaled y ticks=false,yticklabel style={/pgf/number format/fixed,/pgf/number format/precision=2}]
+  \addplot[blue!70!black,very thick,domain=0:1,samples=100] {x^3*(1-x)^2};
+  \addplot[red!70!black,dashed] coordinates {(0.6,0) (0.6,0.03456)};
+  \addplot[only marks,mark=*,mark size=1.8pt,red!70!black] coordinates {(0.6,0.03456)};
+\end{axis}
+\end{tikzpicture}\hspace{0.4cm}
+\begin{tikzpicture}
+\begin{axis}[axis lines=left,width=6.4cm,height=5cm,xmin=0,xmax=1,ymin=-12,ymax=-2,xlabel=$\theta$,title={\small $\log L(\theta)$}]
+  \addplot[teal!70!black,very thick,domain=0.05:0.97,samples=100] {3*ln(x)+2*ln(1-x)};
+  \addplot[red!70!black,dashed] coordinates {(0.6,-12) (0.6,-3.365)};
+  \addplot[only marks,mark=*,mark size=1.8pt,red!70!black] coordinates {(0.6,-3.365)};
+  \node[font=\scriptsize,red!70!black,anchor=south] at (axis cs:0.6,-3.2) {$\hat\theta = 0.6$};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
 
 This used every section: functions ($L$ maps $\theta$ to a number), exponents and logs, $\prod$ and $\sum$, set notation ($\theta\in(0,1)$), argmax, and the monotonicity argument. This is maximum likelihood estimation, the subject of Stage 4.
 
