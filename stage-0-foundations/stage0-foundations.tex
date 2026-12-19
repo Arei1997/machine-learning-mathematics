@@ -5,10 +5,11 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{xcolor}
 \usepackage{tcolorbox}
-\tcbuselibrary{skins}
+\tcbuselibrary{skins,breakable}
 
 \newtcolorbox{mlbox}{colback=blue!4,colframe=blue!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Why ML cares}
 \newtcolorbox{keybox}{colback=gray!6,colframe=gray!60,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{exbox}[1]{breakable,colback=orange!4,colframe=orange!60!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={Examples: #1}}
 
 \DeclareMathOperator*{\argmax}{arg\,max}
 \DeclareMathOperator*{\argmin}{arg\,min}
@@ -43,6 +44,31 @@ f^{-1}\big(f(x)\big) = x
 \]
 Only one-to-one functions have an inverse.
 
+\begin{exbox}{functions}
+\textbf{Evaluating.} $f(x) = x^2$ is a function $f:\R\to\R$, and $f(3) = 9$.
+
+\textbf{Several inputs, one output.} $f(x_1, x_2) = x_1^2 + x_2^2$ is a function $f:\R^2\to\R$, and $f(3,4) = 9 + 16 = 25$. A loss function looks just like this, only with thousands or millions of inputs.
+
+\textbf{Composition, and why order matters.} Let $g(x) = 2x + 1$ and $f(x) = x^2$. Then
+\[
+(f\circ g)(x) = f(2x+1) = (2x+1)^2, \qquad (g\circ f)(x) = g(x^2) = 2x^2 + 1.
+\]
+At $x = 1$: $(f\circ g)(1) = 9$ but $(g\circ f)(1) = 3$. Read $f\circ g$ right to left: apply $g$ first.
+
+\textbf{A tiny ``neural network''.} Let $f_1(x) = 3x$, $f_2(z) = \max(0, z)$ (the ReLU activation) and $f_3(h) = h - 2$. Then
+\[
+x = 2:\;\; 2 \xrightarrow{f_1} 6 \xrightarrow{f_2} 6 \xrightarrow{f_3} 4,
+\qquad
+x = -1:\;\; -1 \xrightarrow{f_1} -3 \xrightarrow{f_2} 0 \xrightarrow{f_3} -2.
+\]
+
+\textbf{Finding an inverse.} For $f(x) = 2x + 1$, write $y = 2x + 1$ and solve for $x$: $x = \frac{y-1}{2}$, so $f^{-1}(y) = \frac{y-1}{2}$. Check: $f(3) = 7$ and $f^{-1}(7) = 3$. \checkmark
+
+\textbf{No inverse.} $f(x) = x^2$ is not one-to-one, since $f(2) = f(-2) = 4$. Given the output 4, you can't tell which input produced it. If you restrict to $x\ge0$, the inverse is $\sqrt{x}$.
+
+\textbf{A famous pair.} $e^x$ and $\ln x$ are inverses: $\ln(e^x) = x$ and $e^{\ln x} = x$ for $x > 0$.
+\end{exbox}
+
 \section{Exponentials and logarithms}
 
 \subsection*{Exponent rules}
@@ -70,6 +96,26 @@ In ML, $\log$ almost always means the natural log $\ln$ (base $e \approx 2.718$)
 \]
 \end{keybox}
 
+\begin{exbox}{exponentials and logs}
+\textbf{Exponent rules.}
+\[
+2^3\cdot2^4 = 2^7 = 128, \qquad (2^3)^2 = 2^6 = 64, \qquad 5^{-2} = \frac{1}{25}, \qquad 7^0 = 1.
+\]
+
+\textbf{Logs as ``what power?''.}
+\[
+\log_2 8 = 3 \;\;(2^3 = 8), \qquad \log_{10}1000 = 3, \qquad \ln e^2 = 2, \qquad \log_2\tfrac{1}{4} = -2.
+\]
+
+\textbf{Product rule in action.} $\log_2(8\cdot4) = \log_2 8 + \log_2 4 = 3 + 2 = 5$, and indeed $8\cdot4 = 32 = 2^5$.
+
+\textbf{Simplifying.} $\ln(e^3x^2) = \ln e^3 + \ln x^2 = 3 + 2\ln x$.
+
+\textbf{Solving for an exponent.} $e^{2x} = 7 \;\Rightarrow\; 2x = \ln 7 \;\Rightarrow\; x = \tfrac{1}{2}\ln 7 \approx 0.973$.
+
+\textbf{Why computers need logs.} Multiply 400 probabilities of $0.1$ each: $0.1^{400} = 10^{-400}$, which is smaller than the smallest number a 64-bit float can hold, so it becomes exactly $0$. Its log is perfectly manageable: $400\ln 0.1 \approx -921.03$.
+\end{exbox}
+
 \begin{mlbox}
 \begin{itemize}[leftmargin=*,itemsep=2pt]
   \item \textbf{Products become sums.} A likelihood is a product of many small probabilities. Taking logs turns it into a sum, which is easier to differentiate and does not underflow to zero on a computer.
@@ -84,6 +130,21 @@ In ML, $\log$ almost always means the natural log $\ln$ (base $e \approx 2.718$)
   \]
 \end{itemize}
 \end{mlbox}
+
+\begin{exbox}{sigmoid and softmax}
+\textbf{Sigmoid} squashes any number into $(0,1)$, so it can act as a probability:
+\[
+\sigma(0) = \frac{1}{1+1} = 0.5, \qquad \sigma(2) = \frac{1}{1+e^{-2}} \approx 0.881, \qquad \sigma(-2) \approx 0.119.
+\]
+\textbf{Softmax} turns a vector of scores into probabilities that sum to 1. For $\mathbf{z} = (1, 2, 3)$:
+\[
+e^1\approx2.718,\quad e^2\approx7.389,\quad e^3\approx20.086,\qquad \text{total}\approx30.193,
+\]
+\[
+\operatorname{softmax}(\mathbf{z}) \approx (0.090,\; 0.245,\; 0.665).
+\]
+The biggest score gets the biggest share, but every entry stays positive.
+\end{exbox}
 
 \section{Sigma and product notation}
 
@@ -101,6 +162,17 @@ The index $i$ is just a loop counter.
 \]
 \end{keybox}
 
+\begin{exbox}{sums}
+\textbf{Expanding.} $\displaystyle\sum_{i=1}^{4} i^2 = 1 + 4 + 9 + 16 = 30.$
+
+\textbf{Using the rules.} $\displaystyle\sum_{i=1}^{3}(2i + 1) = 2\sum_{i=1}^{3} i + \sum_{i=1}^{3}1 = 2(6) + 3 = 15$. Check directly: $3 + 5 + 7 = 15$. \checkmark
+
+\textbf{A double sum.} Work from the inside out:
+\[
+\sum_{i=1}^{2}\sum_{j=1}^{3}(i + j) = \underbrace{(2+3+4)}_{i=1} + \underbrace{(3+4+5)}_{i=2} = 9 + 12 = 21.
+\]
+\end{exbox}
+
 \textbf{Where you will see it:}
 \begin{align*}
 \text{Mean:} \quad & \bar{x} = \frac{1}{n}\sum_{i=1}^n x_i \\[4pt]
@@ -108,6 +180,17 @@ The index $i$ is just a loop counter.
 \text{Mean squared error:} \quad & \text{MSE} = \frac{1}{n}\sum_{i=1}^n \big(y_i - \hat{y}_i\big)^2 \\[4pt]
 \text{Matrix multiplication:} \quad & C_{ij} = \sum_{k} A_{ik} B_{kj}
 \end{align*}
+
+\begin{exbox}{ML formulas with numbers}
+\textbf{Mean.} For $\mathbf{x} = (2, 4, 6)$: $\bar{x} = \frac{1}{3}(2 + 4 + 6) = 4$.
+
+\textbf{Dot product.} For $\mathbf{w} = (1, -1, 2)$ and $\mathbf{x} = (3, 5, 1)$: $\mathbf{w}\cdot\mathbf{x} = 3 - 5 + 2 = 0$.
+
+\textbf{Mean squared error.} True values $\mathbf{y} = (3, 5)$, predictions $\hat{\mathbf{y}} = (2, 7)$:
+\[
+\text{MSE} = \tfrac{1}{2}\big[(3-2)^2 + (5-7)^2\big] = \tfrac{1}{2}(1 + 4) = 2.5.
+\]
+\end{exbox}
 
 \subsection*{Product}
 \[
@@ -120,6 +203,18 @@ The index $i$ is just a loop counter.
 \log \prod_{i=1}^n p_i = \sum_{i=1}^n \log p_i
 \]
 \end{keybox}
+
+\begin{exbox}{products}
+\textbf{Factorial.} $\displaystyle\prod_{i=1}^{4} i = 1\cdot2\cdot3\cdot4 = 24 = 4!$
+
+\textbf{The key identity, checked.} For probabilities $(0.5, 0.4, 0.2)$:
+\[
+\prod p_i = 0.04, \qquad \ln 0.04 \approx -3.219,
+\]
+\[
+\sum \ln p_i = \ln 0.5 + \ln 0.4 + \ln 0.2 \approx -0.693 - 0.916 - 1.609 = -3.219. \;\checkmark
+\]
+\end{exbox}
 
 \section{Set and logic notation}
 
@@ -137,6 +232,27 @@ $\displaystyle\argmin_\theta L(\theta)$ & the $\theta$ that minimises $L$ (not t
 \end{tabular}
 \end{center}
 
+\begin{exbox}{sets and logic}
+\textbf{Sets.} Let $A = \{1,2,3\}$ and $B = \{2,3,4\}$. Then $2\in A$, $5\notin A$, $\{2,3\}\subseteq A$,
+\[
+A\cup B = \{1,2,3,4\}, \qquad A\cap B = \{2,3\}.
+\]
+
+\textbf{Set-builder notation.} $\{x\in\R : x^2 < 4\}$ is every real number strictly between $-2$ and $2$.
+
+\textbf{Spaces.} $(3, -1, 0.5)\in\R^3$, and $\begin{bmatrix}1&0&2\\4&5&6\end{bmatrix}\in\R^{2\times3}$ (2 rows, 3 columns).
+
+\textbf{Quantifiers.} ``$\forall x\in\R,\; x^2\ge 0$'' is true. ``$\exists x\in\R,\; x^2 = 2$'' is true (take $x = \sqrt2$). ``$\exists x\in\R,\; x^2 = -1$'' is false.
+
+\textbf{Implication only goes one way.} $x = 2 \Rightarrow x^2 = 4$ is true, but $x^2 = 4 \Rightarrow x = 2$ is false, since $x$ could be $-2$. So $x = 2 \not\Leftrightarrow x^2 = 4$.
+
+\textbf{argmin versus min.} For $L(\theta) = (\theta - 3)^2 + 1$:
+\[
+\min_\theta L(\theta) = 1 \quad\text{(the lowest value)}, \qquad \argmin_\theta L(\theta) = 3 \quad\text{(where it happens)}.
+\]
+In ML you almost always want the argmin: the best parameters, not the best loss.
+\end{exbox}
+
 \section{Reading proofs}
 
 \begin{itemize}[itemsep=2pt]
@@ -153,6 +269,23 @@ ab = e^p e^q = e^{p+q} \quad\Longrightarrow\quad \log(ab) = p + q = \log a + \lo
 \end{proof}
 
 \textbf{How to read a proof:} check each definition first, then test the claim with small numbers before following the general argument.
+
+\begin{exbox}{one proof of each style}
+\textbf{Direct: the sum of two even numbers is even.} Even numbers can be written $2a$ and $2b$ for integers $a,b$. Their sum is $2a + 2b = 2(a+b)$, which is 2 times an integer, so it is even. $\square$
+
+\textbf{Contradiction: $\sqrt2$ is irrational.} Suppose instead $\sqrt2 = p/q$ with $p,q$ integers sharing no common factor. Squaring gives $p^2 = 2q^2$, so $p^2$ is even, so $p$ is even: $p = 2k$. Then $4k^2 = 2q^2$, so $q^2 = 2k^2$ and $q$ is even too. Now $p$ and $q$ share the factor 2, which contradicts our assumption. So $\sqrt2$ is irrational. $\square$
+
+\textbf{Induction: $\displaystyle\sum_{i=1}^n i = \frac{n(n+1)}{2}$.}
+\begin{itemize}[itemsep=2pt]
+  \item \emph{Base case} ($n=1$): left side $= 1$, right side $= \frac{1\cdot2}{2} = 1$. \checkmark
+  \item \emph{Step:} assume it holds for $n$. Then
+  \[
+  \sum_{i=1}^{n+1} i = \frac{n(n+1)}{2} + (n+1) = \frac{(n+1)(n+2)}{2},
+  \]
+  which is the formula for $n+1$. So it holds for every $n$. $\square$
+\end{itemize}
+Test it with small numbers first: $1+2+3+4 = 10 = \frac{4\cdot5}{2}$. \checkmark
+\end{exbox}
 
 \section{Putting it together: maximum likelihood}
 
