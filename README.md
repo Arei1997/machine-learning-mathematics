@@ -1,4 +1,4 @@
-# ML Maths
+# Machine Learning Mathematics
 
 My self-study notes on the mathematics of machine learning.
 
