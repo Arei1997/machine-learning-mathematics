@@ -1,0 +1,196 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins}
+
+\newtcolorbox{mlbox}{colback=blue!4,colframe=blue!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Why ML cares}
+\newtcolorbox{keybox}{colback=gray!6,colframe=gray!60,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt}
+
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\newcommand{\R}{\mathbb{R}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{\textbf{Machine Learning Mathematics}\\[4pt]\large Stage 0: Foundations}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-2.5em}
+
+\section{Functions}
+
+A function maps each input to exactly one output.
+
+\textbf{Notation.} $f : \R^n \to \R$ means $f$ takes a vector of $n$ real numbers and returns a single real number. A loss function has this shape: parameters in, one number out.
+
+\textbf{Composition.}
+\[
+(f \circ g)(x) = f\big(g(x)\big)
+\]
+A neural network is a long composition, $f_3\big(f_2(f_1(x))\big)$, which is why the chain rule (Stage 2) matters so much.
+
+\textbf{Inverse.} $f^{-1}$ undoes $f$:
+\[
+f^{-1}\big(f(x)\big) = x
+\]
+Only one-to-one functions have an inverse.
+
+\section{Exponentials and logarithms}
+
+\subsection*{Exponent rules}
+\begin{keybox}
+\[
+a^m a^n = a^{m+n}, \qquad (a^m)^n = a^{mn}, \qquad a^0 = 1, \qquad a^{-n} = \frac{1}{a^n}
+\]
+\end{keybox}
+
+\subsection*{Logarithms}
+The logarithm is the inverse of the exponential:
+\[
+\log_b x = y \iff b^y = x
+\]
+In ML, $\log$ almost always means the natural log $\ln$ (base $e \approx 2.718$).
+
+\begin{keybox}
+\[
+\log(ab) = \log a + \log b, \qquad
+\log\frac{a}{b} = \log a - \log b, \qquad
+\log\big(a^k\big) = k\log a
+\]
+\[
+\log 1 = 0, \qquad \log x \text{ is defined only for } x > 0
+\]
+\end{keybox}
+
+\begin{mlbox}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Products become sums.} A likelihood is a product of many small probabilities. Taking logs turns it into a sum, which is easier to differentiate and does not underflow to zero on a computer.
+  \item \textbf{Log is strictly increasing}, so
+  \[
+  \argmax_\theta f(\theta) = \argmax_\theta \log f(\theta).
+  \]
+  \item \textbf{Exponentials make things positive.}
+  \[
+  \sigma(z) = \frac{1}{1 + e^{-z}}, \qquad
+  \operatorname{softmax}(\mathbf{z})_i = \frac{e^{z_i}}{\sum_j e^{z_j}}
+  \]
+\end{itemize}
+\end{mlbox}
+
+\section{Sigma and product notation}
+
+\subsection*{Summation}
+\[
+\sum_{i=1}^{n} x_i = x_1 + x_2 + \cdots + x_n
+\]
+The index $i$ is just a loop counter.
+
+\begin{keybox}
+\[
+\sum_{i=1}^n c\,x_i = c\sum_{i=1}^n x_i, \qquad
+\sum_{i=1}^n (a_i + b_i) = \sum_{i=1}^n a_i + \sum_{i=1}^n b_i, \qquad
+\sum_{i=1}^n c = nc
+\]
+\end{keybox}
+
+\textbf{Where you will see it:}
+\begin{align*}
+\text{Mean:} \quad & \bar{x} = \frac{1}{n}\sum_{i=1}^n x_i \\[4pt]
+\text{Dot product:} \quad & \mathbf{w}\cdot\mathbf{x} = \sum_{i=1}^n w_i x_i \\[4pt]
+\text{Mean squared error:} \quad & \text{MSE} = \frac{1}{n}\sum_{i=1}^n \big(y_i - \hat{y}_i\big)^2 \\[4pt]
+\text{Matrix multiplication:} \quad & C_{ij} = \sum_{k} A_{ik} B_{kj}
+\end{align*}
+
+\subsection*{Product}
+\[
+\prod_{i=1}^{n} p_i = p_1 \cdot p_2 \cdots p_n
+\]
+
+\begin{keybox}
+\textbf{The key identity}, linking products to sums:
+\[
+\log \prod_{i=1}^n p_i = \sum_{i=1}^n \log p_i
+\]
+\end{keybox}
+
+\section{Set and logic notation}
+
+\renewcommand{\arraystretch}{1.4}
+\begin{center}
+\begin{tabular}{ll}
+$x \in A$ & $x$ is an element of $A$ \\
+$A \subseteq B$ & $A$ is a subset of $B$ \\
+$A \cup B$,\; $A \cap B$ & union, intersection \\
+$\R,\ \R^n,\ \R^{m\times n}$ & real numbers, $n$-vectors, $m\times n$ matrices \\
+$\{x \in \R : x > 0\}$ & all real $x$ such that $x > 0$ \\
+$\forall$,\; $\exists$ & for all, there exists \\
+$\Rightarrow$,\; $\iff$ & implies, if and only if \\
+$\displaystyle\argmin_\theta L(\theta)$ & the $\theta$ that minimises $L$ (not the minimum value) \\
+\end{tabular}
+\end{center}
+
+\section{Reading proofs}
+
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{Direct:} chain known facts to the result.
+  \item \textbf{Contradiction:} assume the result is false and derive something impossible.
+  \item \textbf{Induction:} prove it for $n=1$, then show that if it holds for $n$, it holds for $n+1$.
+\end{itemize}
+
+\begin{proof}[Example (direct): $\log(ab) = \log a + \log b$]
+Let $p = \log a$ and $q = \log b$, so $a = e^p$ and $b = e^q$. Then
+\[
+ab = e^p e^q = e^{p+q} \quad\Longrightarrow\quad \log(ab) = p + q = \log a + \log b. \qedhere
+\]
+\end{proof}
+
+\textbf{How to read a proof:} check each definition first, then test the claim with small numbers before following the general argument.
+
+\section{Putting it together: maximum likelihood}
+
+A coin lands heads with probability $\theta$. You observe 3 heads and 2 tails.
+
+\textbf{Likelihood} (a product):
+\[
+L(\theta) = \prod_{i=1}^{5} p(x_i \mid \theta) = \theta^3 (1-\theta)^2
+\]
+
+\textbf{Log-likelihood} (now a sum):
+\[
+\log L(\theta) = 3\log\theta + 2\log(1-\theta)
+\]
+
+\textbf{Estimate:}
+\[
+\hat{\theta} = \argmax_{\theta} \log L(\theta) = \frac{3}{5}
+\]
+This is maximum likelihood estimation (Stage 4). You will derive the $\tfrac{3}{5}$ with a derivative in Stage 2.
+
+\section{Quick check}
+
+\begin{enumerate}[itemsep=4pt]
+  \item Simplify $\log\big(x^3 y\big) - \log(xy)$.
+  \item Write out $\displaystyle\sum_{i=1}^{3} 2i$ and evaluate it.
+  \item Say in words what $\displaystyle\theta^* = \argmin_\theta \sum_{i} (y_i - \theta)^2$ means.
+  \item Why does maximising $\log L$ give the same $\theta$ as maximising $L$?
+  \item Write the likelihood for 4 heads in 10 flips, then its log.
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}[itemsep=4pt]
+  \item $\log(x^3y) - \log(xy) = \log\dfrac{x^3y}{xy} = \log x^2 = 2\log x$
+  \item $2 + 4 + 6 = 12$
+  \item $\theta^*$ is the single number closest to all the $y_i$ in squared distance. It turns out to be the mean $\bar{y}$.
+  \item $\log$ is strictly increasing, so it preserves which values are larger.
+  \item $L(\theta) = \theta^4(1-\theta)^6$, \quad $\log L(\theta) = 4\log\theta + 6\log(1-\theta)$
+\end{enumerate}
+
+\end{document}
