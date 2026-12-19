@@ -5,6 +5,9 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{xcolor}
 \usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,calc}
 \usepackage{multicol}
 \usepackage{tcolorbox}
 \tcbuselibrary{skins,breakable}
@@ -18,6 +21,10 @@
 
 % ---------- notation ----------
 \newcommand{\R}{\mathbb{R}}
+\newenvironment{fig}[1]{\par\medskip\noindent\begin{minipage}{\linewidth}\centering\def\figcap{#1}}{\par\smallskip{\small\itshape\figcap\par}\end{minipage}\par\medskip}
+\tikzset{vec/.style={-{Stealth[length=2.2mm]},very thick},grd/.style={gray!25,very thin},ax/.style={->,gray!70}}
+\newcommand{\axes}[4]{\draw[grd] (#1,#2) grid (#3,#4); \draw[ax] (#1,0)--(#3,0); \draw[ax] (0,#2)--(0,#4);}
+\pgfplotsset{every axis/.append style={axis on top,axis lines=middle,tick label style={font=\scriptsize},label style={font=\small}}}
 \newcommand{\vv}[1]{\mathbf{#1}}
 \newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
 \DeclareMathOperator{\rank}{rank}
@@ -87,6 +94,23 @@ Let $\vv{u} = (1,2)$ and $\vv{v} = (3,-1)$.
 Geometrically, $\vv{u}+\vv{v}$ is where you end up walking along $\vv{u}$ then along $\vv{v}$; $\vv{u}-\vv{v}$ is the arrow from the tip of $\vv{v}$ to the tip of $\vv{u}$.
 \end{exbox}
 
+\begin{fig}{Left: adding vectors tip to tail. Right: scaling stretches a vector along its own line; a negative scalar flips it.}
+\begin{tikzpicture}[scale=0.75]
+  \axes{-0.5}{-1.5}{4.5}{2.8}
+  \draw[vec,blue!70!black] (0,0) -- (1,2) node[midway,left,font=\small] {$\vv{u}$};
+  \draw[vec,orange!80!black] (1,2) -- (4,1) node[midway,above right,font=\small] {$\vv{v}$};
+  \draw[vec,teal!70!black] (0,0) -- (4,1) node[pos=0.6,below,font=\small] {$\vv{u}+\vv{v} = (4,1)$};
+  \draw[vec,orange!80!black,dashed,opacity=0.5] (0,0) -- (3,-1);
+\end{tikzpicture}\hspace{1cm}
+\begin{tikzpicture}[scale=0.75]
+  \axes{-1.5}{-2.5}{2.5}{4.5}
+  \draw[vec,gray!60,dashed] (-1.2,-2.4) -- (2.2,4.4);
+  \draw[vec,teal!70!black] (0,0) -- (2,4) node[right,font=\small] {$2\vv{u}$};
+  \draw[vec,blue!70!black] (0,0) -- (1,2) node[right,font=\small] {$\vv{u}$};
+  \draw[vec,red!70!black] (0,0) -- (-1,-2) node[left,font=\small] {$-\vv{u}$};
+\end{tikzpicture}
+\end{fig}
+
 \begin{mlbox}
 Every data point in ML is a vector. An image of $28\times28$ pixels is a vector in $\R^{784}$. A word embedding is a vector in $\R^{768}$ or similar. A model's parameters are one long vector $\boldsymbol{\theta}$. ``Training'' means moving $\boldsymbol{\theta}$ around in that space.
 \end{mlbox}
@@ -121,6 +145,24 @@ In $\R^3$: the span of one nonzero vector is a line through the origin; the span
 
 \textbf{All of $\R^2$.} $\spn\{(1,2),(1,-1)\}$ is the whole plane: to reach any $(a,b)$, solve $c_1(1,2) + c_2(1,-1) = (a,b)$, giving $c_1 = \frac{a+b}{3}$ and $c_2 = \frac{2a-b}{3}$. For $(3,0)$: $c_1 = 1$, $c_2 = 2$, and indeed $(1,2) + 2(1,-1) = (3,0)$. \checkmark
 \end{exbox}
+
+\begin{fig}{Two independent vectors generate a skewed grid that covers the whole plane. Here $(3,0)$ is reached by 1 step of $(1,2)$ and 2 steps of $(1,-1)$.}
+\begin{tikzpicture}[scale=0.8]
+  \begin{scope}
+    \clip (-1.5,-2.5) rectangle (4.5,3.5);
+    \foreach \k in {-6,...,6} {
+      \draw[teal!25] ($\k*(1,-1) + -4*(1,2)$) -- ($\k*(1,-1) + 4*(1,2)$);
+      \draw[teal!25] ($\k*(1,2) + -6*(1,-1)$) -- ($\k*(1,2) + 6*(1,-1)$);
+    }
+  \end{scope}
+  \draw[ax] (-1.5,0)--(4.5,0); \draw[ax] (0,-2.5)--(0,3.5);
+  \draw[vec,blue!70!black] (0,0) -- (1,2) node[above left,font=\small,fill=white,inner sep=1pt] {$\vv{v}_1 = (1,2)$};
+  \draw[vec,orange!80!black] (1,2) -- (2,1);
+  \draw[vec,orange!80!black] (2,1) -- (3,0);
+  \draw[vec,orange!80!black,opacity=0.6] (0,0) -- (1,-1) node[below left,font=\small,opacity=1,fill=white,inner sep=1pt] {$\vv{v}_2 = (1,-1)$};
+  \fill[red!70!black] (3,0) circle (2.5pt) node[below right,font=\small] {$(3,0)$};
+\end{tikzpicture}
+\end{fig}
 
 \subsection{Linear independence}
 \begin{defbox}{Definition: linear independence}
@@ -182,6 +224,18 @@ For $\vv{v} = (3, -4)$:
 Check $\norm{\hat{\vv{v}}}_2 = \sqrt{0.36 + 0.64} = 1$. \checkmark\; Different norms measure ``size'' differently: L1 is the city-block distance, L2 the straight-line distance, L$\infty$ the single biggest coordinate.
 \end{exbox}
 
+\begin{fig}{All vectors of length 1 under each norm. L1 gives a diamond, L2 a circle, L$\infty$ a square. The corners of the L1 diamond sit on the axes, which is why lasso (L1) regularisation pushes weights to exactly zero.}
+\begin{tikzpicture}[scale=1.5]
+  \axes{-1.5}{-1.5}{1.5}{1.5}
+  \draw[very thick,red!70!black] (1,0) -- (0,1) -- (-1,0) -- (0,-1) -- cycle;
+  \draw[very thick,blue!70!black] (0,0) circle (1);
+  \draw[very thick,teal!70!black] (-1,-1) rectangle (1,1);
+  \node[font=\scriptsize,red!70!black,fill=white,inner sep=1pt] at (0.32,0.32) {L1};
+  \node[font=\scriptsize,blue!70!black,fill=white,inner sep=1pt] at (0.82,0.62) {L2};
+  \node[font=\scriptsize,teal!70!black,fill=white,inner sep=1pt] at (1.22,1.15) {L$\infty$};
+\end{tikzpicture}
+\end{fig}
+
 \subsection{Angles and the geometric meaning}
 \begin{keybox}
 \[
@@ -212,6 +266,27 @@ Cauchy--Schwarz is exactly why $\cos\theta$ always lands in $[-1,1]$.
 
 \textbf{Cosine similarity.} $\vv{a} = (1,2,3)$ and $\vv{b} = (2,4,6)$ have similarity $1$ (same direction, different length). $\vv{a}$ and $-\vv{a}$ have similarity $-1$. That's why embeddings are compared by cosine, not raw distance: it ignores length and measures direction only.
 \end{exbox}
+
+\begin{fig}{The sign of the dot product tells you the angle: positive when the vectors point roughly the same way, zero when perpendicular, negative when they point apart.}
+\begin{tikzpicture}[scale=0.85]
+  \draw[vec,blue!70!black] (0,0) -- (2,0) node[below,font=\scriptsize] {$\vv{u}$};
+  \draw[vec,orange!80!black] (0,0) -- (1.2,1.2) node[above,font=\scriptsize] {$\vv{v}$};
+  \draw (0.6,0) arc (0:45:0.6); \node[font=\scriptsize] at (0.85,0.3) {$45^\circ$};
+  \node[font=\small,align=center] at (1,-0.8) {$\vv{u}\cdot\vv{v} > 0$};
+\end{tikzpicture}\hspace{1cm}
+\begin{tikzpicture}[scale=0.85]
+  \draw[vec,blue!70!black] (0,0) -- (2,0) node[below,font=\scriptsize] {$\vv{u}$};
+  \draw[vec,orange!80!black] (0,0) -- (0,1.7) node[above,font=\scriptsize] {$\vv{v}$};
+  \draw (0.3,0) -- (0.3,0.3) -- (0,0.3);
+  \node[font=\small,align=center] at (1,-0.8) {$\vv{u}\cdot\vv{v} = 0$};
+\end{tikzpicture}\hspace{1cm}
+\begin{tikzpicture}[scale=0.85]
+  \draw[vec,blue!70!black] (0,0) -- (2,0) node[below,font=\scriptsize] {$\vv{u}$};
+  \draw[vec,orange!80!black] (0,0) -- (-1.2,1.2) node[above,font=\scriptsize] {$\vv{v}$};
+  \draw (0.5,0) arc (0:135:0.5); \node[font=\scriptsize] at (0.55,0.55) {$135^\circ$};
+  \node[font=\small,align=center] at (0.4,-0.8) {$\vv{u}\cdot\vv{v} < 0$};
+\end{tikzpicture}
+\end{fig}
 
 \begin{mlbox}
 \begin{itemize}[leftmargin=*,itemsep=2pt]
@@ -367,6 +442,31 @@ Project onto the $x$-axis & $\begin{bmatrix} 1 & 0 \\ 0 & 0 \end{bmatrix}$
 Applied to $\vv{e}_1$: $SR\,\vv{e}_1 = (1,1)$ but $RS\,\vv{e}_1 = (0,1)$. Different results, so $SR\neq RS$.
 \end{exbox}
 
+\begin{fig}{A matrix moves the whole grid. Watch the unit square and the basis vectors $\vv{e}_1$ (blue) and $\vv{e}_2$ (orange): where they land are the columns of the matrix. Grid lines stay straight, parallel and evenly spaced.}
+\begin{tikzpicture}[scale=0.8]
+  \node[font=\small] at (0.5,2.6) {original};
+  \begin{scope} \clip (-1.5,-1.5) rectangle (2.5,2.3); \draw[grd] (-3,-3) grid (3,3); \end{scope}
+  \fill[teal!20] (0,0) rectangle (1,1);
+  \draw[vec,blue!70!black] (0,0) -- (1,0); \draw[vec,orange!80!black] (0,0) -- (0,1);
+\end{tikzpicture}\hspace{0.5cm}
+\begin{tikzpicture}[scale=0.8]
+  \node[font=\small] at (0.5,2.6) {rotate: $R$};
+  \begin{scope} \clip (-1.5,-1.5) rectangle (2.5,2.3);
+    \begin{scope}[cm={0,1,-1,0,(0,0)}] \draw[grd,teal!35] (-3,-3) grid (3,3); \fill[teal!20] (0,0) rectangle (1,1); \end{scope}
+  \end{scope}
+  \draw[vec,blue!70!black] (0,0) -- (0,1) node[right,font=\scriptsize] {$(0,1)$};
+  \draw[vec,orange!80!black] (0,0) -- (-1,0) node[below,font=\scriptsize] {$(-1,0)$};
+\end{tikzpicture}\hspace{0.5cm}
+\begin{tikzpicture}[scale=0.8]
+  \node[font=\small] at (0.5,2.6) {shear: $S$};
+  \begin{scope} \clip (-1.5,-1.5) rectangle (2.5,2.3);
+    \begin{scope}[cm={1,0,1,1,(0,0)}] \draw[grd,teal!35] (-4,-3) grid (4,3); \fill[teal!20] (0,0) rectangle (1,1); \end{scope}
+  \end{scope}
+  \draw[vec,blue!70!black] (0,0) -- (1,0) node[below,font=\scriptsize] {$(1,0)$};
+  \draw[vec,orange!80!black] (0,0) -- (1,1) node[right,font=\scriptsize] {$(1,1)$};
+\end{tikzpicture}
+\end{fig}
+
 \begin{mlbox}
 A neural network layer is $\vv{h} = \sigma(W\vv{x} + \vv{b})$. Without the nonlinearity $\sigma$, stacking layers is pointless:
 \[
@@ -386,6 +486,33 @@ A system of $m$ equations in $n$ unknowns is $A\vv{x} = \vv{b}$. By the column v
   \item \textbf{Infinitely many solutions} (the columns are dependent, so there's slack).
 \end{enumerate}
 Never exactly two: if $\vv{x}$ and $\vv{y}$ both work, so does every point on the line through them.
+
+\begin{fig}{Each equation in two unknowns is a line; a solution is a point on all the lines at once.}
+\begin{tikzpicture}
+\begin{axis}[width=4.8cm,height=4.8cm,xmin=-0.5,xmax=4,ymin=-1,ymax=3.5,xtick={1,2,3},ytick={1,2,3},title={\small one solution}]
+  \addplot[blue!70!black,thick,domain=-0.5:4] {3-x};
+  \addplot[orange!80!black,thick,domain=-0.5:4] {x-1};
+  \addplot[only marks,mark=*,mark size=2pt,red!70!black] coordinates {(2,1)};
+  \node[font=\scriptsize,anchor=west] at (axis cs:2.15,1.1) {$(2,1)$};
+\end{axis}
+\end{tikzpicture}
+\begin{tikzpicture}
+\begin{axis}[width=4.8cm,height=4.8cm,xmin=-0.5,xmax=4,ymin=-1,ymax=3.5,xtick={1,2,3},ytick={1,2,3},title={\small no solution}]
+  \addplot[blue!70!black,thick,domain=-0.5:4] {3-x};
+  \addplot[orange!80!black,thick,domain=-0.5:4] {1-x};
+  \node[font=\scriptsize,align=center] at (axis cs:2.7,2.7) {parallel};
+\end{axis}
+\end{tikzpicture}
+\begin{tikzpicture}
+\begin{axis}[width=4.8cm,height=4.8cm,xmin=-0.5,xmax=4,ymin=-1,ymax=3.5,xtick={1,2,3},ytick={1,2,3},title={\small infinitely many}]
+  \addplot[blue!70!black,line width=3pt,opacity=0.4,domain=-0.5:4] {3-x};
+  \addplot[orange!80!black,thick,dashed,domain=-0.5:4] {3-x};
+  \node[font=\scriptsize,align=center] at (axis cs:2.7,2.7) {same line};
+\end{axis}
+\end{tikzpicture}
+
+{\small Left: $x+y=3,\ x-y=1$. \quad Middle: $x+y=3,\ x+y=1$. \quad Right: $x+y=3,\ 2x+2y=6$.}
+\end{fig}
 
 \subsection{Gaussian elimination}
 Allowed row operations (they never change the solution set): swap two rows; multiply a row by a nonzero constant; add a multiple of one row to another. The goal is an upper triangular (\emph{row echelon}) form, then \emph{back substitution}.
@@ -510,6 +637,36 @@ If $\det A = 0$, space is squashed flat onto a lower dimension, so the transform
 \end{itemize}
 \end{exbox}
 
+\begin{fig}{What each matrix does to the unit square (grey outline). The shaded area is $|\det|$.}
+\begin{tikzpicture}[scale=0.68]
+  \node[font=\small] at (1,3.7) {$\det = 6$};
+  \axes{-0.3}{-0.3}{3.3}{3.3}
+  \fill[teal!25] (0,0) rectangle (2,3); \draw[thick,teal!70!black] (0,0) rectangle (2,3);
+  \draw[thick,gray] (0,0) rectangle (1,1);
+\end{tikzpicture}\hspace{0.6cm}
+\begin{tikzpicture}[scale=0.68]
+  \node[font=\small] at (1,3.7) {$\det = 1$};
+  \axes{-0.3}{-0.3}{3.3}{3.3}
+  \fill[teal!25] (0,0) -- (1,0) -- (2,1) -- (1,1) -- cycle; \draw[thick,teal!70!black] (0,0) -- (1,0) -- (2,1) -- (1,1) -- cycle;
+  \draw[thick,gray] (0,0) rectangle (1,1);
+\end{tikzpicture}\hspace{0.6cm}
+\begin{tikzpicture}[scale=0.68]
+  \node[font=\small] at (1,3.7) {$\det = -1$};
+  \axes{-0.3}{-0.3}{3.3}{3.3}
+  \fill[orange!25] (0,0) rectangle (1,1);
+  \draw[vec,blue!70!black] (0,0) -- (0,1); \draw[vec,orange!80!black] (0,0) -- (1,0);
+  \node[font=\scriptsize,align=center] at (1.9,2) {flipped\\$\vv{e}_1\leftrightarrow\vv{e}_2$};
+\end{tikzpicture}\hspace{0.6cm}
+\begin{tikzpicture}[scale=0.68]
+  \node[font=\small] at (1,3.7) {$\det = 0$};
+  \axes{-0.3}{-0.3}{3.3}{3.3}
+  \draw[gray!50,dashed] (0,0) -- (1.6,3.2);
+  \draw[line width=2.5pt,red!70!black] (0,0) -- (1.5,3);
+  \draw[thick,gray] (0,0) rectangle (1,1);
+  \node[font=\scriptsize,align=center] at (2.4,1.1) {flattened\\to a line};
+\end{tikzpicture}
+\end{fig}
+
 \textbf{Formulas.}
 \[
 \det\begin{bmatrix} a & b \\ c & d \end{bmatrix} = ad - bc,
@@ -554,6 +711,24 @@ Put the new basis vectors as the columns of $B = [\vv{b}_1 \cdots \vv{b}_n]$. If
 \begin{exbox}{new coordinates}
 Basis $\vv{b}_1 = (1,1)$, $\vv{b}_2 = (1,-1)$. Find the coordinates of $\vv{x} = (3,1)$. Solve $c_1(1,1) + c_2(1,-1) = (3,1)$: $c_1 + c_2 = 3$ and $c_1 - c_2 = 1$, so $c_1 = 2$, $c_2 = 1$. Check: $2(1,1) + 1(1,-1) = (3,1)$. \checkmark
 \end{exbox}
+
+\begin{fig}{The same arrow $\vv{x}$, measured on two grids. On the standard grid (grey) it is $(3,1)$; on the grid built from $\vv{b}_1, \vv{b}_2$ (teal) it is $(2,1)$: two steps of $\vv{b}_1$ then one of $\vv{b}_2$.}
+\begin{tikzpicture}[scale=0.9]
+  \draw[grd] (-1,-2) grid (4,3);
+  \begin{scope} \clip (-1,-2) rectangle (4,3);
+    \foreach \k in {-5,...,5} {
+      \draw[teal!35] ($\k*(1,-1) + -5*(1,1)$) -- ($\k*(1,-1) + 5*(1,1)$);
+      \draw[teal!35] ($\k*(1,1) + -5*(1,-1)$) -- ($\k*(1,1) + 5*(1,-1)$);
+    }
+  \end{scope}
+  \draw[ax] (-1,0)--(4,0); \draw[ax] (0,-2)--(0,3);
+  \draw[vec,blue!70!black] (0,0) -- (1,1) node[above left,font=\scriptsize] {$\vv{b}_1$};
+  \draw[vec,blue!70!black,opacity=0.55] (1,1) -- (2,2);
+  \draw[vec,orange!80!black] (2,2) -- (3,1);
+  \draw[vec,orange!80!black,opacity=0.6] (0,0) -- (1,-1) node[below,font=\scriptsize,opacity=1] {$\vv{b}_2$};
+  \draw[vec,red!70!black] (0,0) -- (3,1) node[right,font=\small] {$\vv{x}$};
+\end{tikzpicture}
+\end{fig}
 
 \textbf{A transformation in a new basis.} If $A$ is a transformation in standard coordinates, the same transformation written in basis $B$ is
 \[
@@ -662,6 +837,18 @@ Compute $A^\top A = \begin{bmatrix} 3 & 3 \\ 3 & 5 \end{bmatrix}$ and $A^\top\vv
 Best-fit line: $y = \tfrac76 + \tfrac12 x$. Residuals $\vv{e} = \vv{b} - A\hat{\vv{x}} = (-\tfrac16, \tfrac13, -\tfrac16)$. Check $A^\top\vv{e} = (0, 0)$: the error is perpendicular to the column space. \checkmark
 \end{exbox}
 
+\begin{fig}{The least-squares line $y = \frac76 + \frac12x$ through the three data points. The red gaps are the residuals $(-\frac16, \frac13, -\frac16)$; no other line has a smaller sum of their squares.}
+\begin{tikzpicture}
+\begin{axis}[axis lines=left,width=7.5cm,height=5.2cm,xmin=-0.5,xmax=2.6,ymin=0,ymax=3,xlabel=$x$,ylabel=$y$,xtick={0,1,2},ytick={1,2,3}]
+  \addplot[blue!70!black,thick,domain=-0.5:2.6] {7/6+x/2};
+  \draw[red!70!black,thick] (axis cs:0,1) -- (axis cs:0,7/6);
+  \draw[red!70!black,thick] (axis cs:1,2) -- (axis cs:1,5/3);
+  \draw[red!70!black,thick] (axis cs:2,2) -- (axis cs:2,13/6);
+  \addplot[only marks,mark=*,mark size=2.2pt,black] coordinates {(0,1) (1,2) (2,2)};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+
 \begin{mlbox}
 This \emph{is} linear regression. With data matrix $X$ and targets $\vv{y}$, the weights are $\hat{\vv{w}} = (X^\top X)^{-1}X^\top\vv{y}$. If features are collinear, $X^\top X$ is singular. Ridge regression fixes this by solving $(X^\top X + \lambda I)\vv{w} = X^\top\vv{y}$, which is always invertible for $\lambda>0$.
 \end{mlbox}
@@ -698,6 +885,20 @@ $S = \begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}$.
 \end{itemize}
 Check: $S(1,1) = (4,4) = 4(1,1)$ \checkmark, and $S(1,-1) = (2,-2) = 2(1,-1)$ \checkmark.
 \end{exbox}
+
+\begin{fig}{$S$ applied to three vectors. The eigenvectors $(1,1)$ and $(1,-1)$ stay on their own dashed lines, stretched by 4 and 2. An ordinary vector like $(1,0)$ is knocked onto a new direction, $(3,1)$.}
+\begin{tikzpicture}[scale=0.8]
+  \axes{-1}{-2.6}{4.6}{4.6}
+  \draw[gray!60,dashed] (-1,-1) -- (4.5,4.5); \draw[gray!60,dashed] (-1,1) -- (2.6,-2.6);
+  \draw[vec,blue!30] (0,0) -- (4,4) node[right,font=\scriptsize,blue!70!black] {$S\vv{v}_1 = 4\vv{v}_1$};
+  \draw[vec,blue!70!black] (0,0) -- (1,1) node[above left,font=\scriptsize,fill=white,inner sep=1pt] {$\vv{v}_1$};
+  \draw[vec,orange!35] (0,0) -- (2,-2) node[right,font=\scriptsize,orange!80!black] {$S\vv{v}_2 = 2\vv{v}_2$};
+  \draw[vec,orange!80!black] (0,0) -- (1,-1);
+  \node[font=\scriptsize,orange!80!black] at (0.35,-1.05) {$\vv{v}_2$};
+  \draw[vec,gray!80!black] (0,0) -- (1,0);
+  \draw[vec,red!35] (0,0) -- (3,1) node[right,font=\scriptsize,red!70!black] {$S(1,0) = (3,1)$};
+\end{tikzpicture}
+\end{fig}
 
 \textbf{Two free checks:}
 \[
@@ -770,6 +971,21 @@ For $S = \begin{bmatrix} 3 & 1 \\ 1 & 3 \end{bmatrix}$: $\vv{x}^\top S\vv{x} = 3
 (Expand the right side to check.) The graph is a bowl, steepest along $(1,1)$ where $\lambda = 4$.
 \end{exbox}
 
+\begin{fig}{Contours of $\vv{x}^\top S\vv{x} = c$ for $c = 1, 4, 9$, seen from above the bowl. They are ellipses whose axes are the eigenvectors. Contours are packed tighter along $(1,1)$, where the eigenvalue (curvature) is larger.}
+\begin{tikzpicture}
+\begin{axis}[width=6cm,height=6cm,xmin=-2.6,xmax=2.6,ymin=-2.6,ymax=2.6,xtick={-2,-1,1,2},ytick={-2,-1,1,2},axis equal image]
+  \foreach \c in {1,4,9} {
+    \addplot[blue!70!black,thick,domain=0:360,samples=90,variable=\t]
+      ({(sqrt(\c/4)*cos(\t)+sqrt(\c/2)*sin(\t))/sqrt(2)}, {(sqrt(\c/4)*cos(\t)-sqrt(\c/2)*sin(\t))/sqrt(2)});
+  }
+  \draw[gray,dashed] (axis cs:-2.5,-2.5) -- (axis cs:2.5,2.5);
+  \draw[gray,dashed] (axis cs:-2.5,2.5) -- (axis cs:2.5,-2.5);
+  \node[font=\scriptsize,anchor=north west] at (axis cs:1.55,1.45) {$\lambda=4$};
+  \node[font=\scriptsize,anchor=south west] at (axis cs:1.55,-1.45) {$\lambda=2$};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+
 \begin{mlbox}
 \begin{itemize}[leftmargin=*,itemsep=2pt]
   \item \textbf{Every covariance matrix is PSD.} For centred data $X_c$, $\Sigma = \frac{1}{n}X_c^\top X_c$, and $\vv{v}^\top\Sigma\vv{v} = \frac{1}{n}\norm{X_c\vv{v}}^2 \ge 0$.
@@ -818,6 +1034,23 @@ $A = \begin{bmatrix} 3 & 0 \\ 4 & 5 \end{bmatrix}$.
 \end{enumerate}
 Check: $\vv{u}_1\cdot\vv{u}_2 = \tfrac{1}{10}(3 - 3) = 0$ \checkmark, and $\sigma_1\sigma_2 = 15 = |\det A|$ \checkmark.
 \end{exbox}
+
+\begin{fig}{The SVD as a picture. $A$ maps the unit circle (left) to an ellipse (right). The right singular vectors $\vv{v}_1, \vv{v}_2$ land on the ellipse's axes, as $\sigma_1\vv{u}_1$ and $\sigma_2\vv{u}_2$, with lengths $\sigma_1 = 3\sqrt5 \approx 6.71$ and $\sigma_2 = \sqrt5 \approx 2.24$.}
+\begin{tikzpicture}[scale=0.42]
+  \axes{-2}{-2}{2}{2}
+  \draw[very thick,teal!70!black] (0,0) circle (1);
+  \draw[vec,blue!70!black] (0,0) -- (0.707,0.707) node[above right,font=\scriptsize] {$\vv{v}_1$};
+  \draw[vec,orange!80!black] (0,0) -- (0.707,-0.707) node[below right,font=\scriptsize] {$\vv{v}_2$};
+  \node at (0,-6.5) {};
+\end{tikzpicture}
+\raisebox{2.2cm}{$\xrightarrow{\;\;A\;\;}$}
+\begin{tikzpicture}[scale=0.42]
+  \axes{-4}{-7}{4}{7}
+  \draw[very thick,teal!70!black,domain=0:360,samples=90,variable=\t] plot ({3*cos(\t)},{4*cos(\t)+5*sin(\t)});
+  \draw[vec,blue!70!black] (0,0) -- (2.121,6.364) node[right,font=\scriptsize] {$\sigma_1\vv{u}_1$};
+  \draw[vec,orange!80!black] (0,0) -- (2.121,-0.707) node[right,font=\scriptsize] {$\sigma_2\vv{u}_2$};
+\end{tikzpicture}
+\end{fig}
 
 \subsection{Low-rank approximation}
 \begin{theorem}[Eckart--Young]
@@ -876,6 +1109,20 @@ X_c = \begin{bmatrix} 2 & 1 \\ -2 & -1 \\ 1 & 2 \\ -1 & -2 \end{bmatrix}.
 \end{enumerate}
 The data runs mostly along the diagonal $(1,1)$, and one number per point keeps 90\% of the variance. Notice that $(2,1)$ and $(1,2)$ land on the same value: the 10\% you discard is exactly the difference between them.
 \end{exbox}
+
+\begin{fig}{PCA on the four points. PC1 (blue) points along the direction of greatest spread; PC2 (orange) is perpendicular to it. Arrow lengths are the standard deviations $\sqrt{6}$ and $\sqrt{2/3}$. Dashed lines show each point dropping onto PC1: this is the one-dimensional summary that keeps 90\% of the variance.}
+\begin{tikzpicture}[scale=0.85]
+  \axes{-2.6}{-2.6}{2.6}{2.6}
+  \draw[gray!50] (-2.5,-2.5) -- (2.5,2.5);
+  \foreach \x/\y/\p in {2/1/1.5, -2/-1/-1.5, 1/2/1.5, -1/-2/-1.5} {
+    \draw[red!60!black,dashed] (\x,\y) -- (\p,\p);
+    \fill[black] (\x,\y) circle (2.5pt);
+  }
+  \fill[red!70!black] (1.5,1.5) circle (2pt) (-1.5,-1.5) circle (2pt);
+  \draw[vec,blue!70!black] (0,0) -- (1.732,1.732) node[above right,font=\scriptsize] {PC1};
+  \draw[vec,orange!80!black] (0,0) -- (0.577,-0.577) node[below right,font=\scriptsize] {PC2};
+\end{tikzpicture}
+\end{fig}
 
 % =====================================================================
 \section{Summary cheat sheet}

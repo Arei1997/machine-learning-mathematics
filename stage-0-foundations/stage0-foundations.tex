@@ -20,7 +20,7 @@
 
 % ---------- notation ----------
 \newcommand{\R}{\mathbb{R}}
-\newenvironment{fig}[1]{\begin{center}\def\figcap{#1}}{\par\smallskip{\small\itshape\figcap}\end{center}}
+\newenvironment{fig}[1]{\par\medskip\noindent\begin{minipage}{\linewidth}\centering\def\figcap{#1}}{\par\smallskip{\small\itshape\figcap\par}\end{minipage}\par\medskip}
 \pgfplotsset{every axis/.append style={axis on top,axis lines=middle,width=7cm,height=5cm,tick label style={font=\scriptsize},label style={font=\small},legend style={font=\scriptsize,draw=none,fill=white,fill opacity=0.85,text opacity=1}}}
 \newcommand{\vv}[1]{\mathbf{#1}}
 \DeclareMathOperator*{\argmax}{arg\,max}
