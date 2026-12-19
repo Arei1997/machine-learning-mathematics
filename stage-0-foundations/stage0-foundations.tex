@@ -1,5 +1,5 @@
 \documentclass[11pt,a4paper]{article}
-\usepackage[margin=2.5cm]{geometry}
+\usepackage[margin=2.4cm]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{enumitem}
 \usepackage[hidelinks]{hyperref}
@@ -7,13 +7,18 @@
 \usepackage{tcolorbox}
 \tcbuselibrary{skins,breakable}
 
-\newtcolorbox{mlbox}{colback=blue!4,colframe=blue!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Why ML cares}
-\newtcolorbox{keybox}{colback=gray!6,colframe=gray!60,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt}
-\newtcolorbox{exbox}[1]{breakable,colback=orange!4,colframe=orange!60!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={Examples: #1}}
+% ---------- boxes ----------
+\newtcolorbox{defbox}[1]{breakable,colback=teal!4,colframe=teal!55!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={#1}}
+\newtcolorbox{mlbox}{breakable,colback=blue!4,colframe=blue!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=ML connection}
+\newtcolorbox{keybox}{breakable,colback=gray!6,colframe=gray!60,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{exbox}[1]{breakable,colback=orange!4,colframe=orange!60!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={Worked example: #1}}
+\newtcolorbox{warnbox}{breakable,colback=red!3,colframe=red!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Common pitfall}
 
+% ---------- notation ----------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\vv}[1]{\mathbf{#1}}
 \DeclareMathOperator*{\argmax}{arg\,max}
 \DeclareMathOperator*{\argmin}{arg\,min}
-\newcommand{\R}{\mathbb{R}}
 
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{6pt}
@@ -24,66 +29,148 @@
 
 \begin{document}
 \maketitle
-\vspace{-2.5em}
+\vspace{-2em}
 
+\begin{keybox}
+\textbf{How to use these notes.} This stage is a check, not a course: skim each section, try its worked examples before reading the solution, and only slow down where something feels rusty. Then run \texttt{stage0\_numpy.py}, which reproduces every example in code. Every number in this document has been checked by computing it.
+\end{keybox}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
 \section{Functions}
+% =====================================================================
 
-A function maps each input to exactly one output.
+\begin{defbox}{Definition: function}
+A function $f : X \to Y$ assigns to \emph{each} input $x$ in the set $X$ \emph{exactly one} output $f(x)$ in the set $Y$. $X$ is the \emph{domain}, $Y$ the \emph{codomain}, and the set of outputs actually produced is the \emph{range}.
+\end{defbox}
 
-\textbf{Notation.} $f : \R^n \to \R$ means $f$ takes a vector of $n$ real numbers and returns a single real number. A loss function has this shape: parameters in, one number out.
+\subsection{Notation and shapes}
+$f : \R^n \to \R$ means $f$ takes a vector of $n$ real numbers and returns a single real number. A loss function has this shape: parameters in, one number out. $f:\R^n\to\R^m$ returns a vector, like a neural network layer.
 
-\textbf{Composition.}
+\begin{exbox}{evaluating functions}
+\textbf{One input.} $f(x) = x^2$ is a function $f:\R\to\R$, and $f(3) = 9$.
+
+\textbf{Several inputs, one output.} $f(x_1, x_2) = x_1^2 + x_2^2$ is a function $f:\R^2\to\R$, and $f(3,4) = 9 + 16 = 25$.
+
+\textbf{Several inputs, several outputs.} $f(x_1, x_2) = (x_1 + x_2,\; x_1 x_2)$ is a function $f:\R^2\to\R^2$, and $f(3,4) = (7, 12)$.
+\end{exbox}
+
+\subsection{Domain and range}
+Some functions only accept certain inputs, and only produce certain outputs. Knowing these tells you what can go wrong in code.
+
+\begin{exbox}{domain and range}
+\renewcommand{\arraystretch}{1.4}
+\begin{center}
+\begin{tabular}{lll}
+\textbf{Function} & \textbf{Domain (allowed inputs)} & \textbf{Range (possible outputs)} \\ \hline
+$\sqrt{x}$ & $x \ge 0$ & $[0, \infty)$ \\
+$\ln x$ & $x > 0$ & all of $\R$ \\
+$e^x$ & all of $\R$ & $(0, \infty)$ \\
+$\sigma(z) = \frac{1}{1+e^{-z}}$ & all of $\R$ & $(0, 1)$ \\
+$\text{ReLU}(z) = \max(0, z)$ & all of $\R$ & $[0, \infty)$ \\
+\end{tabular}
+\end{center}
+So $\ln 0$ and $\ln(-1)$ are undefined. NumPy returns \texttt{-inf} and \texttt{nan} for them, which is a common source of \texttt{nan} losses.
+\end{exbox}
+
+\subsection{Composition}
+\begin{keybox}
 \[
-(f \circ g)(x) = f\big(g(x)\big)
+(f \circ g)(x) = f\big(g(x)\big) \qquad\text{read right to left: apply } g \text{ first.}
 \]
-A neural network is a long composition, $f_3\big(f_2(f_1(x))\big)$, which is why the chain rule (Stage 2) matters so much.
+\end{keybox}
 
-\textbf{Inverse.} $f^{-1}$ undoes $f$:
-\[
-f^{-1}\big(f(x)\big) = x
-\]
-Only one-to-one functions have an inverse.
-
-\begin{exbox}{functions}
-\textbf{Evaluating.} $f(x) = x^2$ is a function $f:\R\to\R$, and $f(3) = 9$.
-
-\textbf{Several inputs, one output.} $f(x_1, x_2) = x_1^2 + x_2^2$ is a function $f:\R^2\to\R$, and $f(3,4) = 9 + 16 = 25$. A loss function looks just like this, only with thousands or millions of inputs.
-
-\textbf{Composition, and why order matters.} Let $g(x) = 2x + 1$ and $f(x) = x^2$. Then
+\begin{exbox}{composition, and why order matters}
+Let $g(x) = 2x + 1$ and $f(x) = x^2$. Then
 \[
 (f\circ g)(x) = f(2x+1) = (2x+1)^2, \qquad (g\circ f)(x) = g(x^2) = 2x^2 + 1.
 \]
-At $x = 1$: $(f\circ g)(1) = 9$ but $(g\circ f)(1) = 3$. Read $f\circ g$ right to left: apply $g$ first.
+At $x = 1$: $(f\circ g)(1) = 9$ but $(g\circ f)(1) = 3$.
 
-\textbf{A tiny ``neural network''.} Let $f_1(x) = 3x$, $f_2(z) = \max(0, z)$ (the ReLU activation) and $f_3(h) = h - 2$. Then
+\textbf{A tiny ``neural network''.} Let $f_1(x) = 3x$, $f_2(z) = \max(0, z)$ (ReLU) and $f_3(h) = h - 2$. Then $f_3\big(f_2(f_1(x))\big)$ gives
 \[
 x = 2:\;\; 2 \xrightarrow{f_1} 6 \xrightarrow{f_2} 6 \xrightarrow{f_3} 4,
 \qquad
 x = -1:\;\; -1 \xrightarrow{f_1} -3 \xrightarrow{f_2} 0 \xrightarrow{f_3} -2.
 \]
-
-\textbf{Finding an inverse.} For $f(x) = 2x + 1$, write $y = 2x + 1$ and solve for $x$: $x = \frac{y-1}{2}$, so $f^{-1}(y) = \frac{y-1}{2}$. Check: $f(3) = 7$ and $f^{-1}(7) = 3$. \checkmark
-
-\textbf{No inverse.} $f(x) = x^2$ is not one-to-one, since $f(2) = f(-2) = 4$. Given the output 4, you can't tell which input produced it. If you restrict to $x\ge0$, the inverse is $\sqrt{x}$.
-
-\textbf{A famous pair.} $e^x$ and $\ln x$ are inverses: $\ln(e^x) = x$ and $e^{\ln x} = x$ for $x > 0$.
 \end{exbox}
 
-\section{Exponentials and logarithms}
+\begin{mlbox}
+A neural network is a long composition, $f_L\big(\cdots f_2(f_1(\vv{x}))\big)$. Training needs the derivative of the whole chain with respect to every parameter, which is exactly what the chain rule (Stage 2) gives. Backpropagation is the chain rule applied to a composition, from the output backwards.
+\end{mlbox}
 
-\subsection*{Exponent rules}
+\subsection{Inverses}
+\begin{defbox}{Definition: inverse function}
+$f^{-1}$ is the inverse of $f$ if it undoes it: $f^{-1}\big(f(x)\big) = x$ for every $x$ in the domain. A function has an inverse only if it is \emph{one-to-one}: different inputs always give different outputs.
+\end{defbox}
+
+\begin{exbox}{inverses}
+\textbf{Finding one.} For $f(x) = 2x + 1$, write $y = 2x + 1$ and solve for $x$: $x = \frac{y-1}{2}$, so $f^{-1}(y) = \frac{y-1}{2}$. Check: $f(3) = 7$ and $f^{-1}(7) = 3$. \checkmark
+
+\textbf{Not having one.} $f(x) = x^2$ is not one-to-one: $f(2) = f(-2) = 4$. Given the output 4 you can't tell which input produced it. Restricted to $x\ge0$, the inverse is $\sqrt{x}$.
+
+\textbf{A famous pair.} $e^x$ and $\ln x$ undo each other: $\ln(e^x) = x$ and $e^{\ln x} = x$ for $x > 0$.
+\end{exbox}
+
+\begin{warnbox}
+$f^{-1}(x)$ is the inverse function, \emph{not} $\dfrac{1}{f(x)}$. For $f(x) = 2x+1$: $f^{-1}(3) = 1$, but $\dfrac{1}{f(3)} = \dfrac{1}{7}$.
+\end{warnbox}
+
+\subsection{Monotonic functions}
+\begin{defbox}{Definition: strictly increasing}
+$f$ is \emph{strictly increasing} if $a < b$ always gives $f(a) < f(b)$. It preserves order: the biggest input gives the biggest output.
+\end{defbox}
+
+\begin{exbox}{monotonic or not}
+$e^x$, $\ln x$, $\sigma(z)$ and $2x+1$ are strictly increasing. $x^2$ is not on all of $\R$ ($-3 < 1$ but $9 > 1$), though it is on $x\ge0$. ReLU is increasing but not \emph{strictly}: it is flat for $z\le0$.
+\end{exbox}
+
+\begin{mlbox}
+If $g$ is strictly increasing, then $\argmax_\theta f(\theta) = \argmax_\theta g\big(f(\theta)\big)$: applying $g$ changes the values but not \emph{where} the maximum is. This is the single fact that justifies maximising log-likelihoods instead of likelihoods (Section~\ref{sec:mle}).
+\end{mlbox}
+
+% =====================================================================
+\section{Exponentials and logarithms}
+% =====================================================================
+
+\subsection{Exponents}
 \begin{keybox}
 \[
-a^m a^n = a^{m+n}, \qquad (a^m)^n = a^{mn}, \qquad a^0 = 1, \qquad a^{-n} = \frac{1}{a^n}
+a^m a^n = a^{m+n}, \qquad \frac{a^m}{a^n} = a^{m-n}, \qquad (a^m)^n = a^{mn}, \qquad a^0 = 1, \qquad a^{-n} = \frac{1}{a^n}, \qquad a^{1/n} = \sqrt[n]{a}
 \]
 \end{keybox}
 
-\subsection*{Logarithms}
-The logarithm is the inverse of the exponential:
+\begin{exbox}{exponent rules}
 \[
-\log_b x = y \iff b^y = x
+2^3\cdot2^4 = 2^7 = 128, \qquad \frac{3^5}{3^2} = 3^3 = 27, \qquad (2^3)^2 = 2^6 = 64, \qquad 5^{-2} = \frac{1}{25}, \qquad 8^{1/3} = 2.
 \]
-In ML, $\log$ almost always means the natural log $\ln$ (base $e \approx 2.718$).
+\end{exbox}
+
+\subsection{The number $e$}
+\begin{defbox}{Definition: Euler's number}
+\[
+e = \lim_{n\to\infty}\Big(1 + \frac{1}{n}\Big)^n \approx 2.71828
+\]
+\end{defbox}
+$e^x$ is special because it is its own derivative: its slope at every point equals its value. That makes it the natural base for anything involving growth, probability or gradients, so in ML ``exp'' and ``log'' always mean base $e$.
+
+\begin{exbox}{watching $e$ appear}
+\[
+\Big(1+\tfrac{1}{1}\Big)^1 = 2, \quad \Big(1+\tfrac{1}{10}\Big)^{10} \approx 2.5937, \quad \Big(1+\tfrac{1}{1000}\Big)^{1000} \approx 2.7169, \quad \Big(1+\tfrac{1}{10^6}\Big)^{10^6} \approx 2.71828.
+\]
+(Think of compound interest at 100\% a year, compounded ever more often.)
+\end{exbox}
+
+\subsection{Logarithms}
+\begin{defbox}{Definition: logarithm}
+The logarithm is the inverse of the exponential. It answers ``what power?'':
+\[
+\log_b x = y \iff b^y = x \qquad (b > 0,\; b\ne1,\; x > 0).
+\]
+$\ln x = \log_e x$ is the \emph{natural} log. In ML papers, $\log$ means $\ln$ unless stated otherwise.
+\end{defbox}
 
 \begin{keybox}
 \[
@@ -92,17 +179,12 @@ In ML, $\log$ almost always means the natural log $\ln$ (base $e \approx 2.718$)
 \log\big(a^k\big) = k\log a
 \]
 \[
-\log 1 = 0, \qquad \log x \text{ is defined only for } x > 0
+\log 1 = 0, \qquad \log_b b = 1, \qquad \text{change of base: } \log_b x = \frac{\ln x}{\ln b}
 \]
 \end{keybox}
 
-\begin{exbox}{exponentials and logs}
-\textbf{Exponent rules.}
-\[
-2^3\cdot2^4 = 2^7 = 128, \qquad (2^3)^2 = 2^6 = 64, \qquad 5^{-2} = \frac{1}{25}, \qquad 7^0 = 1.
-\]
-
-\textbf{Logs as ``what power?''.}
+\begin{exbox}{logarithms}
+\textbf{``What power?''.}
 \[
 \log_2 8 = 3 \;\;(2^3 = 8), \qquad \log_{10}1000 = 3, \qquad \ln e^2 = 2, \qquad \log_2\tfrac{1}{4} = -2.
 \]
@@ -111,48 +193,87 @@ In ML, $\log$ almost always means the natural log $\ln$ (base $e \approx 2.718$)
 
 \textbf{Simplifying.} $\ln(e^3x^2) = \ln e^3 + \ln x^2 = 3 + 2\ln x$.
 
-\textbf{Solving for an exponent.} $e^{2x} = 7 \;\Rightarrow\; 2x = \ln 7 \;\Rightarrow\; x = \tfrac{1}{2}\ln 7 \approx 0.973$.
+\textbf{Change of base.} $\log_2 10 = \dfrac{\ln 10}{\ln 2} \approx \dfrac{2.3026}{0.6931} \approx 3.3219$. (Calculators and NumPy only need $\ln$.)
 
-\textbf{Why computers need logs.} Multiply 400 probabilities of $0.1$ each: $0.1^{400} = 10^{-400}$, which is smaller than the smallest number a 64-bit float can hold, so it becomes exactly $0$. Its log is perfectly manageable: $400\ln 0.1 \approx -921.03$.
+\textbf{Solving for an exponent.} $e^{2x} = 7 \;\Rightarrow\; 2x = \ln 7 \;\Rightarrow\; x = \tfrac{1}{2}\ln 7 \approx 0.973$.
+\end{exbox}
+
+\begin{warnbox}
+\[
+\log(a + b) \neq \log a + \log b.
+\]
+The log of a \emph{product} splits into a sum; the log of a \emph{sum} doesn't simplify. Check: $\ln(1+1) = \ln 2 \approx 0.693$, but $\ln 1 + \ln 1 = 0$. This is why log-sum-exp (below) needs its own trick.
+\end{warnbox}
+
+\subsection{Why ML uses logs}
+\begin{exbox}{underflow}
+Multiply 400 probabilities of $0.1$ each: $0.1^{400} = 10^{-400}$. That is smaller than the smallest number a 64-bit float can hold (about $10^{-308}$), so the computer stores exactly $0$, and every comparison between models becomes meaningless. The log is perfectly manageable:
+\[
+\ln\big(0.1^{400}\big) = 400\ln 0.1 \approx -921.03.
+\]
 \end{exbox}
 
 \begin{mlbox}
 \begin{itemize}[leftmargin=*,itemsep=2pt]
-  \item \textbf{Products become sums.} A likelihood is a product of many small probabilities. Taking logs turns it into a sum, which is easier to differentiate and does not underflow to zero on a computer.
-  \item \textbf{Log is strictly increasing}, so
-  \[
-  \argmax_\theta f(\theta) = \argmax_\theta \log f(\theta).
-  \]
-  \item \textbf{Exponentials make things positive.}
-  \[
-  \sigma(z) = \frac{1}{1 + e^{-z}}, \qquad
-  \operatorname{softmax}(\mathbf{z})_i = \frac{e^{z_i}}{\sum_j e^{z_j}}
-  \]
+  \item \textbf{Products become sums.} Likelihoods are products of many small numbers. Logs turn them into sums: no underflow, and sums are much easier to differentiate.
+  \item \textbf{Log is strictly increasing}, so maximising $\log L$ finds the same parameters as maximising $L$.
+  \item \textbf{Cross-entropy loss}, the standard classification loss, is $-\sum_i \log p_i$: literally a negative log-likelihood.
 \end{itemize}
 \end{mlbox}
 
+\subsection{Sigmoid, softmax and log-sum-exp}
+\begin{defbox}{Definition: sigmoid and softmax}
+\[
+\sigma(z) = \frac{1}{1 + e^{-z}}, \qquad
+\operatorname{softmax}(\vv{z})_i = \frac{e^{z_i}}{\sum_j e^{z_j}}.
+\]
+Sigmoid turns one score into a probability; softmax turns a vector of scores into probabilities that sum to 1.
+\end{defbox}
+
 \begin{exbox}{sigmoid and softmax}
-\textbf{Sigmoid} squashes any number into $(0,1)$, so it can act as a probability:
+\textbf{Sigmoid.}
 \[
 \sigma(0) = \frac{1}{1+1} = 0.5, \qquad \sigma(2) = \frac{1}{1+e^{-2}} \approx 0.881, \qquad \sigma(-2) \approx 0.119.
 \]
-\textbf{Softmax} turns a vector of scores into probabilities that sum to 1. For $\mathbf{z} = (1, 2, 3)$:
+Notice $\sigma(-2) = 1 - \sigma(2)$. This holds for every $z$: $1 - \frac{1}{1+e^{-z}} = \frac{e^{-z}}{1+e^{-z}} = \frac{1}{e^{z}+1} = \sigma(-z)$.
+
+\textbf{Softmax.} For $\vv{z} = (1, 2, 3)$:
 \[
 e^1\approx2.718,\quad e^2\approx7.389,\quad e^3\approx20.086,\qquad \text{total}\approx30.193,
 \]
 \[
-\operatorname{softmax}(\mathbf{z}) \approx (0.090,\; 0.245,\; 0.665).
+\operatorname{softmax}(\vv{z}) \approx (0.090,\; 0.245,\; 0.665).
 \]
-The biggest score gets the biggest share, but every entry stays positive.
 \end{exbox}
 
-\section{Sigma and product notation}
+\textbf{The stability trick.} Softmax doesn't change if you subtract the same constant from every score, because the $e^{-c}$ cancels top and bottom:
+\[
+\frac{e^{z_i - c}}{\sum_j e^{z_j - c}} = \frac{e^{-c}\,e^{z_i}}{e^{-c}\sum_j e^{z_j}} = \frac{e^{z_i}}{\sum_j e^{z_j}}.
+\]
+Choosing $c = \max_j z_j$ keeps every exponent $\le 0$, so nothing overflows. The same idea gives the \textbf{log-sum-exp} trick:
+\[
+\log\sum_j e^{z_j} = m + \log\sum_j e^{z_j - m}, \qquad m = \max_j z_j.
+\]
 
-\subsection*{Summation}
+\begin{exbox}{a softmax that would crash}
+$\vv{z} = (1000, 1001, 1002)$. Naively, $e^{1000}$ overflows to infinity and the result is \texttt{nan}. Subtract the max: $(-2, -1, 0)$, giving
+\[
+e^{-2}\approx0.135,\quad e^{-1}\approx0.368,\quad e^0 = 1, \qquad \operatorname{softmax} \approx (0.090,\; 0.245,\; 0.665),
+\]
+exactly the same as for $(1,2,3)$, since only differences between scores matter. And $\log\sum_j e^{z_j} \approx 1002 + \ln 1.503 \approx 1002.408$.
+\end{exbox}
+
+% =====================================================================
+\section{Sigma and product notation}
+% =====================================================================
+
+\subsection{Summation}
+\begin{defbox}{Definition: summation}
 \[
 \sum_{i=1}^{n} x_i = x_1 + x_2 + \cdots + x_n
 \]
-The index $i$ is just a loop counter.
+$i$ is the \emph{index} (a loop counter), $1$ and $n$ are the limits, and $x_i$ is the term. In code: \texttt{total = 0; for i in 1..n: total += x[i]}.
+\end{defbox}
 
 \begin{keybox}
 \[
@@ -167,35 +288,51 @@ The index $i$ is just a loop counter.
 
 \textbf{Using the rules.} $\displaystyle\sum_{i=1}^{3}(2i + 1) = 2\sum_{i=1}^{3} i + \sum_{i=1}^{3}1 = 2(6) + 3 = 15$. Check directly: $3 + 5 + 7 = 15$. \checkmark
 
-\textbf{A double sum.} Work from the inside out:
+\textbf{The index name doesn't matter.} $\sum_{i=1}^3 x_i$ and $\sum_{k=1}^3 x_k$ are the same thing, just as renaming a loop variable doesn't change a loop.
+
+\textbf{A double sum.} Work from the inside out, like nested loops:
 \[
 \sum_{i=1}^{2}\sum_{j=1}^{3}(i + j) = \underbrace{(2+3+4)}_{i=1} + \underbrace{(3+4+5)}_{i=2} = 9 + 12 = 21.
 \]
 \end{exbox}
 
-\textbf{Where you will see it:}
+\begin{warnbox}
+You can't split a sum of products:
+\[
+\sum_i a_i b_i \neq \Big(\sum_i a_i\Big)\Big(\sum_i b_i\Big).
+\]
+For $\vv{a} = (1,2)$, $\vv{b} = (3,4)$: the left side is $3 + 8 = 11$, the right is $3\times7 = 21$. Similarly $\big(\sum x_i\big)^2 \neq \sum x_i^2$.
+\end{warnbox}
+
+\subsection{Where sums appear in ML}
 \begin{align*}
 \text{Mean:} \quad & \bar{x} = \frac{1}{n}\sum_{i=1}^n x_i \\[4pt]
-\text{Dot product:} \quad & \mathbf{w}\cdot\mathbf{x} = \sum_{i=1}^n w_i x_i \\[4pt]
+\text{Dot product:} \quad & \vv{w}\cdot\vv{x} = \sum_{i=1}^n w_i x_i \\[4pt]
 \text{Mean squared error:} \quad & \text{MSE} = \frac{1}{n}\sum_{i=1}^n \big(y_i - \hat{y}_i\big)^2 \\[4pt]
 \text{Matrix multiplication:} \quad & C_{ij} = \sum_{k} A_{ik} B_{kj}
 \end{align*}
 
 \begin{exbox}{ML formulas with numbers}
-\textbf{Mean.} For $\mathbf{x} = (2, 4, 6)$: $\bar{x} = \frac{1}{3}(2 + 4 + 6) = 4$.
+\textbf{Mean.} For $\vv{x} = (2, 4, 6)$: $\bar{x} = \frac{1}{3}(2 + 4 + 6) = 4$.
 
-\textbf{Dot product.} For $\mathbf{w} = (1, -1, 2)$ and $\mathbf{x} = (3, 5, 1)$: $\mathbf{w}\cdot\mathbf{x} = 3 - 5 + 2 = 0$.
+\textbf{Dot product.} For $\vv{w} = (1, -1, 2)$ and $\vv{x} = (3, 5, 1)$: $\vv{w}\cdot\vv{x} = 3 - 5 + 2 = 0$.
 
-\textbf{Mean squared error.} True values $\mathbf{y} = (3, 5)$, predictions $\hat{\mathbf{y}} = (2, 7)$:
+\textbf{Mean squared error.} True values $\vv{y} = (3, 5)$, predictions $\hat{\vv{y}} = (2, 7)$:
 \[
 \text{MSE} = \tfrac{1}{2}\big[(3-2)^2 + (5-7)^2\big] = \tfrac{1}{2}(1 + 4) = 2.5.
 \]
 \end{exbox}
 
-\subsection*{Product}
+\begin{mlbox}
+In NumPy you almost never write these loops. \texttt{np.sum(x)}, \texttt{np.mean(x)}, \texttt{w @ x} and \texttt{np.mean((y - y\_hat)**2)} do the same sums, vectorised, often 100 times faster. Reading $\sum$ fluently is mostly about translating between the formula and that one line of code.
+\end{mlbox}
+
+\subsection{Products}
+\begin{defbox}{Definition: product}
 \[
 \prod_{i=1}^{n} p_i = p_1 \cdot p_2 \cdots p_n
 \]
+\end{defbox}
 
 \begin{keybox}
 \textbf{The key identity}, linking products to sums:
@@ -216,15 +353,23 @@ The index $i$ is just a loop counter.
 \]
 \end{exbox}
 
+% =====================================================================
 \section{Set and logic notation}
+% =====================================================================
+
+\begin{defbox}{Definition: set}
+A set is an unordered collection of distinct objects. $\{1,2,3\}$ and $\{3,1,2\}$ are the same set.
+\end{defbox}
 
 \renewcommand{\arraystretch}{1.4}
 \begin{center}
 \begin{tabular}{ll}
-$x \in A$ & $x$ is an element of $A$ \\
-$A \subseteq B$ & $A$ is a subset of $B$ \\
-$A \cup B$,\; $A \cap B$ & union, intersection \\
+$x \in A$, \; $x\notin A$ & $x$ is (is not) an element of $A$ \\
+$A \subseteq B$ & $A$ is a subset of $B$ (everything in $A$ is in $B$) \\
+$A \cup B$,\; $A \cap B$ & union (in either), intersection (in both) \\
+$\emptyset$ & the empty set \\
 $\R,\ \R^n,\ \R^{m\times n}$ & real numbers, $n$-vectors, $m\times n$ matrices \\
+$[a,b]$, \; $(a,b)$ & closed interval (includes ends), open interval (excludes ends) \\
 $\{x \in \R : x > 0\}$ & all real $x$ such that $x > 0$ \\
 $\forall$,\; $\exists$ & for all, there exists \\
 $\Rightarrow$,\; $\iff$ & implies, if and only if \\
@@ -232,48 +377,54 @@ $\displaystyle\argmin_\theta L(\theta)$ & the $\theta$ that minimises $L$ (not t
 \end{tabular}
 \end{center}
 
-\begin{exbox}{sets and logic}
-\textbf{Sets.} Let $A = \{1,2,3\}$ and $B = \{2,3,4\}$. Then $2\in A$, $5\notin A$, $\{2,3\}\subseteq A$,
+\begin{exbox}{sets}
+Let $A = \{1,2,3\}$ and $B = \{2,3,4\}$. Then $2\in A$, $5\notin A$, $\{2,3\}\subseteq A$,
 \[
-A\cup B = \{1,2,3,4\}, \qquad A\cap B = \{2,3\}.
+A\cup B = \{1,2,3,4\}, \qquad A\cap B = \{2,3\}, \qquad A \cap \{7,8\} = \emptyset.
 \]
-
-\textbf{Set-builder notation.} $\{x\in\R : x^2 < 4\}$ is every real number strictly between $-2$ and $2$.
+\textbf{Set-builder notation.} $\{x\in\R : x^2 < 4\}$ is the open interval $(-2, 2)$.
 
 \textbf{Spaces.} $(3, -1, 0.5)\in\R^3$, and $\begin{bmatrix}1&0&2\\4&5&6\end{bmatrix}\in\R^{2\times3}$ (2 rows, 3 columns).
 
+\textbf{Intervals.} Sigmoid outputs lie in $(0,1)$: it gets arbitrarily close to 0 and 1 but never reaches them. A probability lies in $[0,1]$.
+\end{exbox}
+
+\begin{exbox}{logic}
 \textbf{Quantifiers.} ``$\forall x\in\R,\; x^2\ge 0$'' is true. ``$\exists x\in\R,\; x^2 = 2$'' is true (take $x = \sqrt2$). ``$\exists x\in\R,\; x^2 = -1$'' is false.
 
-\textbf{Implication only goes one way.} $x = 2 \Rightarrow x^2 = 4$ is true, but $x^2 = 4 \Rightarrow x = 2$ is false, since $x$ could be $-2$. So $x = 2 \not\Leftrightarrow x^2 = 4$.
+\textbf{Implication only goes one way.} $x = 2 \Rightarrow x^2 = 4$ is true, but $x^2 = 4 \Rightarrow x = 2$ is false, since $x$ could be $-2$. So these are \emph{not} equivalent: $x = 2 \not\Leftrightarrow x^2 = 4$.
 
-\textbf{argmin versus min.} For $L(\theta) = (\theta - 3)^2 + 1$:
+\textbf{Equivalence.} $x^2 = 4 \iff (x = 2 \text{ or } x = -2)$: each side guarantees the other.
+\end{exbox}
+
+\begin{exbox}{argmin versus min}
+For $L(\theta) = (\theta - 3)^2 + 1$:
 \[
 \min_\theta L(\theta) = 1 \quad\text{(the lowest value)}, \qquad \argmin_\theta L(\theta) = 3 \quad\text{(where it happens)}.
 \]
-In ML you almost always want the argmin: the best parameters, not the best loss.
 \end{exbox}
 
-\section{Reading proofs}
+\begin{mlbox}
+Training a model is written $\hat{\boldsymbol\theta} = \argmin_{\boldsymbol\theta} L(\boldsymbol\theta)$: you want the best \emph{parameters}, not the best loss value. Papers also use set notation constantly: a dataset is $\mathcal{D} = \{(\vv{x}_i, y_i)\}_{i=1}^n$, and $\vv{x}\in\R^d$ tells you the shape of an input.
+\end{mlbox}
 
+% =====================================================================
+\section{Reading proofs}
+% =====================================================================
+
+A proof is an argument that a statement is true in \emph{every} case, not just the ones you tried. The three styles you will meet most:
 \begin{itemize}[itemsep=2pt]
-  \item \textbf{Direct:} chain known facts to the result.
+  \item \textbf{Direct:} start from what you know and chain steps to the result.
   \item \textbf{Contradiction:} assume the result is false and derive something impossible.
-  \item \textbf{Induction:} prove it for $n=1$, then show that if it holds for $n$, it holds for $n+1$.
+  \item \textbf{Induction:} prove it for $n=1$, then show that if it holds for $n$, it holds for $n+1$. Like dominoes.
 \end{itemize}
 
-\begin{proof}[Example (direct): $\log(ab) = \log a + \log b$]
-Let $p = \log a$ and $q = \log b$, so $a = e^p$ and $b = e^q$. Then
-\[
-ab = e^p e^q = e^{p+q} \quad\Longrightarrow\quad \log(ab) = p + q = \log a + \log b. \qedhere
-\]
-\end{proof}
-
-\textbf{How to read a proof:} check each definition first, then test the claim with small numbers before following the general argument.
-
 \begin{exbox}{one proof of each style}
+\textbf{Direct: $\log(ab) = \log a + \log b$.} Let $p = \log a$ and $q = \log b$, so $a = e^p$ and $b = e^q$. Then $ab = e^p e^q = e^{p+q}$, so $\log(ab) = p + q = \log a + \log b$. $\square$
+
 \textbf{Direct: the sum of two even numbers is even.} Even numbers can be written $2a$ and $2b$ for integers $a,b$. Their sum is $2a + 2b = 2(a+b)$, which is 2 times an integer, so it is even. $\square$
 
-\textbf{Contradiction: $\sqrt2$ is irrational.} Suppose instead $\sqrt2 = p/q$ with $p,q$ integers sharing no common factor. Squaring gives $p^2 = 2q^2$, so $p^2$ is even, so $p$ is even: $p = 2k$. Then $4k^2 = 2q^2$, so $q^2 = 2k^2$ and $q$ is even too. Now $p$ and $q$ share the factor 2, which contradicts our assumption. So $\sqrt2$ is irrational. $\square$
+\textbf{Contradiction: $\sqrt2$ is irrational.} Suppose instead $\sqrt2 = p/q$ with $p,q$ integers sharing no common factor. Squaring gives $p^2 = 2q^2$, so $p^2$ is even, so $p$ is even: $p = 2k$. Then $4k^2 = 2q^2$, so $q^2 = 2k^2$ and $q$ is even too. Now $p$ and $q$ share the factor 2, contradicting our assumption. So $\sqrt2$ is irrational. $\square$
 
 \textbf{Induction: $\displaystyle\sum_{i=1}^n i = \frac{n(n+1)}{2}$.}
 \begin{itemize}[itemsep=2pt]
@@ -284,46 +435,126 @@ ab = e^p e^q = e^{p+q} \quad\Longrightarrow\quad \log(ab) = p + q = \log a + \lo
   \]
   which is the formula for $n+1$. So it holds for every $n$. $\square$
 \end{itemize}
-Test it with small numbers first: $1+2+3+4 = 10 = \frac{4\cdot5}{2}$. \checkmark
 \end{exbox}
 
-\section{Putting it together: maximum likelihood}
+\begin{keybox}
+\textbf{How to read a proof.}
+\begin{enumerate}[itemsep=2pt]
+  \item Write down the definitions of every term in the statement.
+  \item Test the claim with small numbers, e.g.\ $1+2+3+4 = 10 = \frac{4\cdot5}{2}$. \checkmark
+  \item Identify the style (direct, contradiction, induction).
+  \item Follow one line at a time, asking ``which rule justifies this step?''
+\end{enumerate}
+\end{keybox}
 
-A coin lands heads with probability $\theta$. You observe 3 heads and 2 tails.
+\begin{warnbox}
+Checking examples is not a proof. $n^2 + n + 41$ is prime for every $n$ from 0 to 39, but at $n = 40$ it equals $41^2$. Examples build intuition; only a proof covers every case.
+\end{warnbox}
 
-\textbf{Likelihood} (a product):
+% =====================================================================
+\section{Putting it together: maximum likelihood}\label{sec:mle}
+% =====================================================================
+
+A coin lands heads with probability $\theta$. You flip it 5 times and get 3 heads and 2 tails. What is the best estimate of $\theta$?
+
+\textbf{Likelihood} (a product: the probability of this exact data, given $\theta$):
 \[
 L(\theta) = \prod_{i=1}^{5} p(x_i \mid \theta) = \theta^3 (1-\theta)^2
 \]
-
-\textbf{Log-likelihood} (now a sum):
+\textbf{Log-likelihood} (now a sum, by the key identity):
 \[
 \log L(\theta) = 3\log\theta + 2\log(1-\theta)
 \]
-
-\textbf{Estimate:}
+\textbf{Estimate} (log is strictly increasing, so the argmax is unchanged):
 \[
-\hat{\theta} = \argmax_{\theta} \log L(\theta) = \frac{3}{5}
+\hat{\theta} = \argmax_{\theta\in(0,1)} \log L(\theta) = \frac{3}{5}
 \]
-This is maximum likelihood estimation (Stage 4). You will derive the $\tfrac{3}{5}$ with a derivative in Stage 2.
 
-\section{Quick check}
+\begin{exbox}{checking the answer numerically}
+\[
+\log L(0.5) \approx -3.466, \qquad \log L(0.6) \approx -3.365, \qquad \log L(0.7) \approx -3.478.
+\]
+$0.6$ beats its neighbours. You'll prove it's the exact maximum with a derivative in Stage 2.
+\end{exbox}
 
-\begin{enumerate}[itemsep=4pt]
+This used every section: functions ($L$ maps $\theta$ to a number), exponents and logs, $\prod$ and $\sum$, set notation ($\theta\in(0,1)$), argmax, and the monotonicity argument. This is maximum likelihood estimation, the subject of Stage 4.
+
+% =====================================================================
+\section{Summary cheat sheet}
+% =====================================================================
+
+\renewcommand{\arraystretch}{1.5}
+\begin{center}
+\begin{tabular}{p{5.6cm}p{9.4cm}}
+\hline
+$f:\R^n\to\R$ & $n$ numbers in, one number out \\
+$(f\circ g)(x) = f(g(x))$ & apply $g$ first; order matters \\
+$f^{-1}(f(x)) = x$ & needs $f$ one-to-one; $f^{-1}\ne 1/f$ \\
+strictly increasing $g$ & $\argmax f = \argmax g(f)$ \\
+$a^ma^n = a^{m+n}$, \;$(a^m)^n = a^{mn}$ & exponent rules \\
+$\log_b x = y \iff b^y = x$ & log is the inverse of exp \\
+$\log(ab) = \log a + \log b$ & but $\log(a+b)$ doesn't split \\
+$\log_b x = \ln x/\ln b$ & change of base \\
+$\sigma(z) = 1/(1+e^{-z})$ & one score $\to$ probability in $(0,1)$ \\
+softmax, subtract the max & scores $\to$ probabilities, without overflow \\
+$\sum c\,x_i = c\sum x_i$ & constants come out \\
+$\sum a_ib_i \ne (\sum a_i)(\sum b_i)$ & sums of products don't split \\
+$\log\prod p_i = \sum\log p_i$ & why log-likelihoods are sums \\
+$\argmin$ vs $\min$ & where vs how low \\
+$\Rightarrow$ vs $\iff$ & one way vs both ways \\
+\hline
+\end{tabular}
+\end{center}
+
+% =====================================================================
+\section{Exercises}
+% =====================================================================
+
+\begin{enumerate}[itemsep=6pt]
   \item Simplify $\log\big(x^3 y\big) - \log(xy)$.
   \item Write out $\displaystyle\sum_{i=1}^{3} 2i$ and evaluate it.
   \item Say in words what $\displaystyle\theta^* = \argmin_\theta \sum_{i} (y_i - \theta)^2$ means.
   \item Why does maximising $\log L$ give the same $\theta$ as maximising $L$?
   \item Write the likelihood for 4 heads in 10 flips, then its log.
+  \item For $f(x) = 3x - 2$ and $g(x) = x^2$, find $(f\circ g)(2)$, $(g\circ f)(2)$ and $f^{-1}(y)$.
+  \item Solve $2^x = 32$ and $\ln x = 3$.
+  \item Compute $\operatorname{softmax}(0, 0)$ and $\operatorname{softmax}(0, \ln 3)$.
+  \item Let $A = \{1,2,3,4\}$ and $B = \{x\in A : x \text{ is even}\}$. List $B$, $A\cap B$ and $A\cup B$.
+  \item Compute the MSE for $\vv{y} = (1,2,3)$ and $\hat{\vv{y}} = (1,3,5)$.
+  \item Prove by induction that $\displaystyle\sum_{i=1}^n (2i - 1) = n^2$ (the sum of the first $n$ odd numbers).
+  \item Is ``$x^2 > 0 \Rightarrow x > 0$'' true? Give a reason or a counterexample.
 \end{enumerate}
 
 \subsection*{Answers}
-\begin{enumerate}[itemsep=4pt]
-  \item $\log(x^3y) - \log(xy) = \log\dfrac{x^3y}{xy} = \log x^2 = 2\log x$
-  \item $2 + 4 + 6 = 12$
+\begin{enumerate}[itemsep=6pt]
+  \item $\log(x^3y) - \log(xy) = \log\dfrac{x^3y}{xy} = \log x^2 = 2\log x$.
+  \item $2 + 4 + 6 = 12$.
   \item $\theta^*$ is the single number closest to all the $y_i$ in squared distance. It turns out to be the mean $\bar{y}$.
-  \item $\log$ is strictly increasing, so it preserves which values are larger.
-  \item $L(\theta) = \theta^4(1-\theta)^6$, \quad $\log L(\theta) = 4\log\theta + 6\log(1-\theta)$
+  \item $\log$ is strictly increasing, so it preserves which values are larger, and the maximum stays in the same place.
+  \item $L(\theta) = \theta^4(1-\theta)^6$, \quad $\log L(\theta) = 4\log\theta + 6\log(1-\theta)$.
+  \item $(f\circ g)(2) = f(4) = 10$; $(g\circ f)(2) = g(4) = 16$; $f^{-1}(y) = \dfrac{y+2}{3}$.
+  \item $x = 5$ (since $2^5 = 32$); $x = e^3 \approx 20.09$.
+  \item $(0.5, 0.5)$; and since $e^0 = 1$ and $e^{\ln 3} = 3$, the result is $\big(\tfrac14, \tfrac34\big)$.
+  \item $B = \{2,4\}$, $A\cap B = \{2,4\}$, $A\cup B = \{1,2,3,4\} = A$. (Because $B\subseteq A$.)
+  \item $\tfrac13\big[0^2 + 1^2 + 2^2\big] = \tfrac53 \approx 1.667$.
+  \item Base: $n=1$ gives $1 = 1^2$. \checkmark\; Step: assuming $\sum_{i=1}^n(2i-1) = n^2$, adding the next odd number gives $n^2 + (2(n+1) - 1) = n^2 + 2n + 1 = (n+1)^2$. $\square$
+  \item False. Counterexample: $x = -1$ gives $x^2 = 1 > 0$ but $x < 0$.
+\end{enumerate}
+
+% =====================================================================
+\section{Companion code}
+% =====================================================================
+
+\texttt{stage0\_numpy.py}, in the same folder, reproduces every worked example:
+\begin{enumerate}[itemsep=1pt]
+  \item composition, inverses and the tiny ReLU network,
+  \item exponent and log rules, change of base, and $e$ appearing from $(1+1/n)^n$,
+  \item underflow: a product of 400 probabilities vs the sum of their logs,
+  \item sigmoid, naive softmax overflowing, stable softmax and log-sum-exp,
+  \item sums as loops vs vectorised NumPy, and the sum-of-products pitfall,
+  \item set operations in Python,
+  \item argmin vs min, and the induction formula checked numerically,
+  \item maximum likelihood for the coin by grid search.
 \end{enumerate}
 
 \end{document}
