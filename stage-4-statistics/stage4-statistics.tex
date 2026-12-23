@@ -1,0 +1,413 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,calc}
+\usepackage{multicol}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---------- boxes ----------
+\newtcolorbox{defbox}[1]{breakable,colback=teal!4,colframe=teal!55!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=#1}
+\newtcolorbox{mlbox}{breakable,colback=blue!4,colframe=blue!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=ML connection}
+\newtcolorbox{keybox}{breakable,colback=gray!6,colframe=gray!60,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{exbox}[1]{breakable,colback=orange!4,colframe=orange!60!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={Worked example: #1}}
+\newtcolorbox{warnbox}{breakable,colback=red!3,colframe=red!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Common pitfall}
+
+% ---------- notation ----------
+\newcommand{\R}{\mathbb{R}}
+\newenvironment{fig}[1]{\par\medskip\noindent\begin{minipage}{\linewidth}\centering\def\figcap{#1}}{\par\smallskip{\small\itshape\figcap\par}\end{minipage}\par\medskip}
+\tikzset{vec/.style={-{Stealth[length=2.2mm]},very thick},grd/.style={gray!25,very thin},ax/.style={->,gray!70}}
+\newcommand{\axes}[4]{\draw[grd] (#1,#2) grid (#3,#4); \draw[ax] (#1,0)--(#3,0); \draw[ax] (0,#2)--(0,#4);}
+\pgfplotsset{every axis/.append style={axis on top,axis lines=middle,tick label style={font=\scriptsize},label style={font=\small}}}
+\newcommand{\vv}[1]{\mathbf{#1}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\spn}{span}
+\DeclareMathOperator{\colsp}{C}
+\DeclareMathOperator{\nullsp}{N}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\newtheorem*{theorem}{Theorem}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+
+\newcommand{\E}{\mathbb E}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\newcommand{\dd}{\,\mathrm{d}}
+\raggedbottom
+\title{\textbf{Machine Learning Mathematics}\\[4pt]\large Stage 4: Statistics (MLE and MAP)}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+\vspace{-2em}
+\begin{keybox}
+\textbf{How to use these notes.} Before each derivation write down what you observed, what is unknown and what assumptions connect them. Check your answers in \texttt{stage4\_numpy.py}. Suggested reading from the roadmap includes MML chapters 8--9, Wasserman's \emph{All of Statistics} and MacKay Part IV.
+
+\textbf{Two running examples.} Stage 0 gave us three heads in five flips. Stage 1 gave us three points and a line. We can now explain what each fitted number means, how much it might change in another sample and how to predict a new observation.
+
+\textbf{Notation.} $D$ is observed data, $\theta$ an unknown parameter and $\hat\theta$ an estimate. For regression, $A$ is the design matrix with one example per row and $\vv{w}$ is a column of weights.
+\end{keybox}
+\tableofcontents
+
+\newpage
+\section{From a sample to an estimate}
+Imagine two people report the same accuracy, $80\%$. One evaluated five cases and got four correct. The other evaluated $500$ cases and got $400$ correct. Would you put equal weight on the reports?
+
+\begin{defbox}{From model to estimate}
+A \textbf{model} is a family of distributions indexed by parameters. For binary outcomes, take independent $X_i\sim\mathrm{Bernoulli}(\theta)$.
+
+An \textbf{estimator} is a rule applied to a random sample, for example $\hat\theta=\bar X$. Its distribution over repeated samples is the \textbf{sampling distribution}.
+
+An \textbf{estimate} is the value the rule returns for the data you actually saw, here $0.8$.
+\end{defbox}
+\begin{exbox}{same estimate, different precision}
+Assume a fixed classifier, independent cases from the same population and true accuracy $\theta=0.8$. From Stage 3,
+\[
+ \E[\hat\theta]=\theta,\qquad
+ \mathrm{SE}(\hat\theta)=\sqrt{\theta(1-\theta)/n}.
+\]
+For five cases this is about $0.179$. For $500$ cases it is about $0.0179$. Multiplying sample size by $100$ divides the typical error by $10$.
+\end{exbox}
+\textbf{What can we estimate?} In real data $\theta$ is unknown, so we often plug $\hat\theta$ into the standard error formula. Small samples can make this unreliable. Five successes give a plug-in standard error of zero, although another batch could contain failures.
+
+\begin{mlbox}
+Large samples help with random variation. They do little for a systematic mismatch. For instance, a classifier tested only on daylight photos can have a precise estimate of daylight accuracy while leaving night-time performance unknown.
+\end{mlbox}
+\textbf{Consistency.} An estimator is consistent if the probability that it misses the target by more than any fixed $\epsilon>0$ tends to zero as $n$ grows. The law of large numbers gives this for the sample proportion under our i.i.d. assumptions.
+
+\newpage
+\section{Likelihood and maximum likelihood estimation}
+Start with a probability model $p(D\mid\theta)$. Hold $\theta$ fixed and vary $D$ to describe possible observations. Now fix the observed $D$ and vary $\theta$ to compare explanations of the same data.
+
+\begin{defbox}{Maximum likelihood estimation (MLE)}
+For i.i.d. data $D=(x_1,\ldots,x_n)$ the likelihood and log-likelihood are
+\[
+ L(\theta)=\prod_i p(x_i\mid\theta),\qquad
+ \ell(\theta)=\sum_i\log p(x_i\mid\theta).
+\]
+The MLE maximises $\ell$ over the allowed parameters. Equivalently minimise the negative log-likelihood (NLL) $-\ell$. Logs preserve order and avoid multiplying many tiny numbers.
+\end{defbox}
+
+\begin{exbox}{the coin in general}
+Write $k=\sum_i x_i$. Each head contributes $\theta$ and each tail contributes $1-\theta$. For $0<k<n$ and $0<\theta<1$,
+\begin{align*}
+ L(\theta)&=\theta^k(1-\theta)^{n-k},\\
+ \ell'(\theta)&=\frac{k}{\theta}-\frac{n-k}{1-\theta}
+ =\frac{k-n\theta}{\theta(1-\theta)}.
+\end{align*}
+The slope switches from positive to negative at $\hat\theta_{\rm ML}=k/n$. If $k=0$ or $k=n$, the same formula gives the winning endpoint on $[0,1]$.
+\end{exbox}
+\textbf{Sequence versus count.} With three heads and two tails the likelihood of the particular string $HHHTT$ at $\theta=0.6$ is $0.03456$. The count has likelihood $10$ times larger. The factor $\binom53$ is independent of $\theta$, so both give the same MLE. It would matter if you were asked for the probability of the observed count.
+
+\begin{warnbox}
+A likelihood need not integrate to one over $\theta$. For one head, $L(\theta)=\theta$ integrates to $1/2$ on $[0,1]$. For continuous data we compare \emph{densities} at the observations. The probability of observing any specified exact value is zero.
+\end{warnbox}
+\textbf{Check yourself.} Why can we divide the NLL by $n$? For a fixed dataset this multiplies the objective by a positive constant. With an extra penalty, scale the penalty too if you want the same optimum.
+
+\newpage
+\section{Gaussian MLE and the two variance formulas}
+Suppose $x_i$ are i.i.d. Gaussian with unknown mean $\mu$ and variance $v>0$. Taking logs of the Stage 3 density yields
+\[
+ \ell(\mu,v)=-\frac n2\log(2\pi)-\frac n2\log v
+ -\frac{1}{2v}\sum_i(x_i-\mu)^2.
+\]
+For fixed $v$, maximise by minimising the squared deviations. Setting $\partial\ell/\partial\mu=\sum_i(x_i-\mu)/v=0$ gives $\hat\mu=\bar x$. Now put $S=\sum_i(x_i-\bar x)^2$ and differentiate in $v$:
+\[
+ \frac{\partial\ell}{\partial v}=-\frac{n}{2v}+\frac{S}{2v^2}
+ =\frac{S-nv}{2v^2}.
+\]
+For $S>0$ this switches sign at $\hat v_{\rm ML}=S/n$. If all values coincide, shrinking $v$ towards zero makes the likelihood unbounded.
+
+\begin{exbox}{three measurements}
+For $(1,2,3)$ the mean is $2$ and $S=1+0+1=2$. The Gaussian MLE of the variance is $2/3$. The usual unbiased sample variance is $2/(3-1)=1$. NumPy returns these with \texttt{ddof=0} and \texttt{ddof=1}, respectively.
+\end{exbox}
+
+\textbf{Where did a degree of freedom go?} Once we fit the mean, the residuals sum to zero. To quantify the effect, expand about the true mean:
+\[
+ \sum_i(X_i-\bar X)^2=\sum_i(X_i-\mu)^2-n(\bar X-\mu)^2.
+\]
+Take expectations. The first sum gives $nv$, while the last term averages $n\Var(\bar X)=v$. Thus $\E[S]=(n-1)v$.
+\begin{keybox}
+For i.i.d. data of finite variance and $n>1$, $S/(n-1)$ is unbiased. Under the Gaussian model $S/n$ maximises the likelihood when $S>0$. Both converge to the population variance as the sample grows.
+\end{keybox}
+\begin{mlbox}
+Stage 1 used both conventions for centred data. Multiplying the sample covariance matrix by a positive constant rescales its eigenvalues but leaves the principal directions unchanged.
+\end{mlbox}
+
+\newpage
+\section{Bayesian updating and MAP}
+How might we use previous experience with similar coins? Model uncertainty about $\theta$ with a prior density $\pi(\theta)$. After observing $D$, apply Bayes' rule:
+\[
+ p(\theta\mid D)=\frac{p(D\mid\theta)\pi(\theta)}
+ {\int p(D\mid t)\pi(t)\dd t}.
+\]
+The denominator is the marginal likelihood or evidence. It normalises the posterior and is constant as $\theta$ varies.
+
+\begin{defbox}{Maximum a posteriori (MAP)}
+Choose a mode of the posterior density. Where the factors are positive,
+\[
+ \hat\theta_{\rm MAP}=\argmax_\theta\{\ell(\theta)+\log\pi(\theta)\}.
+\]
+A constant prior density on the allowed interval gives the same maximisers as MLE there.
+\end{defbox}
+
+\textbf{A convenient prior.} For $a,b>0$, the Beta distribution has density proportional to $\theta^{a-1}(1-\theta)^{b-1}$ on $(0,1)$. Multiplying by the coin likelihood simply adds exponents:
+\[
+ p(\theta\mid D)\propto\theta^{a+k-1}(1-\theta)^{b+n-k-1}.
+\]
+This is $\mathrm{Beta}(A,B)$ with $A=a+k$, $B=b+n-k$. A prior that stays in the same family after updating is called \emph{conjugate}.
+
+\begin{exbox}{three heads, two tails and a symmetric prior}
+Take $\mathrm{Beta}(2,2)$, which favours values near $1/2$. The posterior is $\mathrm{Beta}(5,4)$. Its log density is $4\log\theta+3\log(1-\theta)$ plus a constant. Repeating the coin derivative gives
+\[
+ \hat\theta_{\rm MAP}=\frac{4}{4+3}=\frac47\approx0.571,\qquad
+ \hat\theta_{\rm ML}=\frac35=0.6.
+\]
+Here the prior acts like one extra head and one extra tail for the mode.
+\end{exbox}
+\begin{warnbox}
+The interior Beta mode $(A-1)/(A+B-2)$ requires $A,B>1$. A uniform $\mathrm{Beta}(1,1)$ has no unique mode. Other shapes can concentrate near the endpoints. Inspect the density before applying the formula.
+\end{warnbox}
+
+\newpage
+\section{Posterior prediction}
+For the next flip you could plug a single estimate into the Bernoulli model. A Bayesian prediction instead averages over the possible parameter values, weighted by the posterior:
+\[
+ P(X_{\rm next}=1\mid D)=\int_0^1 \theta\,p(\theta\mid D)\dd\theta=\E[\theta\mid D].
+\]
+Here we assume flips are independent given $\theta$ and use the same coin throughout.
+
+\begin{fig}{A symmetric prior (dashed) and the posterior after three heads and two tails (solid). The posterior peak is just to the right of its mean.}
+\begin{tikzpicture}
+\begin{axis}[width=10.5cm,height=5.6cm,axis lines=left,xlabel style={at={(axis description cs:1.04,0)},anchor=west},xmin=0,xmax=1,ymin=0,ymax=2.6,xlabel=$\theta$,ylabel={Density},xtick={0,.25,.5,.75,1}]
+\addplot[blue,dashed,thick,domain=0:1] {6*x*(1-x)};
+\addplot[teal!70!black,very thick,domain=0:1,samples=100] {280*x^4*(1-x)^3};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+\begin{exbox}{three answers to three questions}
+For $\mathrm{Beta}(A,B)$ the mean is $A/(A+B)$. To see why, write $I(A,B)=\int_0^1 t^{A-1}(1-t)^{B-1}\dd t$. The mean is $I(A+1,B)/I(A,B)$. Integrating the derivative of $t^A(1-t)^B$ from zero to one gives
+\[
+ 0=A[I(A,B)-I(A+1,B)]-B I(A+1,B).
+\]
+Rearrange for the ratio. With our $\mathrm{Beta}(5,4)$ posterior, the prediction is $5/9\approx0.556$. Compare the posterior mode $4/7$ and likelihood maximiser $3/5$.
+\end{exbox}
+\textbf{Two future heads.} After the first future head the posterior would become $\mathrm{Beta}(6,4)$. So the probability of two heads is $(5/9)(6/10)=1/3$, larger than $(5/9)^2$. Seeing one head would increase our belief in larger values of $\theta$. Conditional independence given $\theta$ can disappear when we average over it.
+
+\newpage
+\section{Bias, variance and mean squared error}
+If we repeat an experiment, which estimator tends to come closer to the true parameter? Hold the true $\theta$ fixed and average over possible datasets.
+
+\begin{defbox}{Bias--variance decomposition}
+For an estimator $T$ of finite variance, $\mathrm{Bias}(T)=\E[T]-\theta$. Add and subtract $\E[T]$ inside the square. The cross term averages to zero, leaving
+\[
+ \mathrm{MSE}(T)=\E[(T-\theta)^2]=\Var(T)+\mathrm{Bias}(T)^2.
+\]
+\end{defbox}
+
+\begin{exbox}{can a biased estimator win?}
+For $K\sim\mathrm{Binomial}(n,\theta)$ compare the MLE $T=K/n$ with the $\mathrm{Beta}(2,2)$ MAP estimate $U=(K+1)/(n+2)$. Since $\E[K]=n\theta$ and $\Var(K)=n\theta(1-\theta)$,
+\[
+ \mathrm{Bias}(U)=\frac{1-2\theta}{n+2},\qquad
+ \Var(U)=\frac{n\theta(1-\theta)}{(n+2)^2}.
+\]
+At $n=5,\theta=0.6$, the MLE has MSE $0.24/5=0.048$. The MAP estimate has MSE $(1.2+0.04)/49\approx0.0253$. Its lower variance more than compensates for its bias.
+\end{exbox}
+\begin{fig}{Mean squared error over repeated five-flip experiments. Shrinking towards $1/2$ helps in the middle and hurts near the endpoints.}
+\begin{tikzpicture}
+\begin{axis}[width=10cm,height=5.4cm,axis lines=left,xlabel style={at={(axis description cs:1.04,0)},anchor=west},xmin=0,xmax=1,ymin=0,ymax=.055,scaled y ticks=false,ytick={0,.02,.04},xlabel=$\theta$,ylabel={MSE},legend style={font=\small,draw=none},legend pos=north east]
+\addplot[blue,dashed,thick,domain=0:1] {x*(1-x)/5};
+\addlegendentry{MLE}
+\addplot[teal!70!black,very thick,domain=0:1] {(5*x*(1-x)+(1-2*x)^2)/49};
+\addlegendentry{MAP}
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+\textbf{What if $\theta=1$?} The MLE is always right. The MAP estimate always returns $6/7$. No single conclusion about the better estimator follows from one observed sample.
+
+\newpage
+\section{Quantifying uncertainty}
+A point estimate hides how much it might change. An interval can answer two different questions depending on how it is constructed.
+
+\begin{defbox}{Confidence interval}
+A $95\%$ confidence procedure produces intervals covering the fixed true parameter in $95\%$ of repeated samples under the model, approximately so for an approximate procedure.
+\end{defbox}
+For an i.i.d. Bernoulli sample with enough successes and failures, the Stage 3 central limit theorem suggests that the sample proportion fluctuates roughly normally. About $95\%$ of a standard normal lies between $-1.96$ and $1.96$. Plugging in $\hat\theta$ for the unknown proportion gives the approximate interval
+\[
+ \hat\theta\ \pm\ 1.96\sqrt{\frac{\hat\theta(1-\hat\theta)}{n}}.
+\]
+\begin{exbox}{accuracy on a held-out test set}
+A fixed classifier gets $320$ of $400$ independent cases right. Here $\hat\theta=0.8$ and the estimated standard error is $0.02$. The interval is $0.8\pm0.0392$, or $[0.7608,0.8392]$.
+\end{exbox}
+\begin{warnbox}
+This simple interval can have poor coverage, especially near $0$ or $1$. For three heads in five flips the upper limit even exceeds one. For small binomial samples consider a Wilson interval or an exact binomial method instead.
+\end{warnbox}
+\textbf{Bayesian credible interval.} Given a model, prior and observations, find an interval containing $95\%$ posterior probability. For an equal-tailed interval, choose endpoints at the $2.5\%$ and $97.5\%$ posterior quantiles. In Section 5 the $\mathrm{Beta}(5,4)$ density gives approximately $[0.245,0.843]$, computed by accumulating area in the companion.
+
+\begin{keybox}
+For confidence intervals the repeated-sampling claim concerns the procedure. For credible intervals the probability statement concerns the parameter under the posterior given the observed data. Changing the prior can change the credible interval for the same observations.
+\end{keybox}
+
+\newpage
+\section{Why regression uses squared error}
+Let row $i$ of $A$ be $\vv{x}_i^\top$. Suppose the response is a linear signal plus independent Gaussian noise with common variance $\sigma^2>0$:
+\[
+ y_i=\vv{x}_i^\top\vv{w}+\epsilon_i,\qquad
+ \epsilon_i\sim\mathcal N(0,\sigma^2).
+\]
+Condition on $A$. Each residual contributes a Gaussian density. Multiply over rows and take negative logs:
+\[
+ -\log p(\vv{y}\mid A,\vv{w},\sigma^2)
+ =\frac n2\log(2\pi\sigma^2)+
+ \frac{1}{2\sigma^2}\norm{\vv{y}-A\vv{w}}^2.
+\]
+For fixed variance only the last term depends on the weights. Maximising likelihood gives exactly Stage 1's least squares solution.
+
+\begin{exbox}{the same line, now with a noise estimate}
+The points $(0,1),(1,2),(2,2)$ give
+\[
+ A=\begin{bmatrix}1&0\\1&1\\1&2\end{bmatrix},\quad
+ \hat{\vv{w}}=\begin{bmatrix}7/6\\1/2\end{bmatrix},\quad
+ \vv{y}-A\hat{\vv{w}}=\begin{bmatrix}-1/6\\1/3\\-1/6\end{bmatrix}.
+\]
+The squared residuals sum to $1/6$. As in Section 3, maximising over the variance gives $\hat\sigma^2_{\rm ML}=(1/6)/3=1/18$. With two fitted coefficients, only one residual degree of freedom remains. The usual unbiased estimate is $(1/6)/(3-2)=1/6$.
+\end{exbox}
+
+\textbf{Change the assumptions.} If observation $i$ has known noise variance $\sigma_i^2$, the objective becomes $\sum_i(y_i-\vv{x}_i^\top\vv{w})^2/\sigma_i^2$ up to scaling and constants. An observation with twice the noise standard deviation receives one quarter of the weight.
+
+\begin{mlbox}
+For independent Laplace noise with density $p(e)=e^{-|e|/b}/(2b)$ and fixed scale $b>0$, the NLL is $n\log(2b)+\sum_i|e_i|/b$. This gives absolute error. Doubling a residual doubles its contribution to absolute error and quadruples its contribution to squared error.
+\end{mlbox}
+
+\newpage
+\section{MAP regression and regularisation}
+The line above was fitted using only the likelihood. Suppose large weights seem implausible. Put a zero-mean Gaussian prior on the $d$ weights, $\vv{w}\sim\mathcal N(\vv{0},\tau^2 I)$, with $\tau>0$. For fixed $\sigma,\tau$, Bayes' rule gives
+\[
+ -\log p(\vv{w}\mid A,\vv{y})=
+ \underbrace{\frac{\norm{\vv{y}-A\vv{w}}^2}{2\sigma^2}}_{\text{data fit}}
+ +\underbrace{\frac{\norm{\vv{w}}^2}{2\tau^2}}_{\text{prior penalty}}
+ +\text{constant}.
+\]
+\begin{defbox}{Ridge regression}
+Multiply by $\sigma^2$ and set $\lambda=\sigma^2/\tau^2$. Differentiating as in Stage 2 gives
+\begin{align*}
+ J(\vv{w})&=\tfrac12\norm{\vv{y}-A\vv{w}}^2+\tfrac{\lambda}{2}\norm{\vv{w}}^2,\\
+ \nabla J&=A^\top(A\vv{w}-\vv{y})+\lambda\vv{w},\\
+ (A^\top A+\lambda I)\hat{\vv{w}}_{\rm MAP}&=A^\top\vv{y}.
+\end{align*}
+For $\lambda>0$ the coefficient matrix is positive definite even with redundant features.
+\end{defbox}
+
+\begin{exbox}{penalising both coefficients}
+Take $\lambda=1$ for the three points. The system becomes
+\[
+ \begin{bmatrix}4&3\\3&6\end{bmatrix}
+ \begin{bmatrix}c\\m\end{bmatrix}=\begin{bmatrix}5\\6\end{bmatrix}
+ \quad\Longrightarrow\quad c=0.8,\quad m=0.6.
+\]
+The slope actually grows from $0.5$. The joint squared norm falls from $29/18$ to $1$. The penalty acts on the total.
+\end{exbox}
+
+\begin{warnbox}
+In practice it is common to leave the intercept unpenalised. For the line, replace $I$ by $\mathrm{diag}(0,1)$. Also check units. Rescaling a feature changes the weight needed for the same prediction and hence its penalty. Estimate scaling parameters on training data only.
+\end{warnbox}
+A smaller prior variance gives stronger shrinkage. If the objective uses mean squared error instead of a sum, divide the penalty coefficient by $n$ as well to preserve the same relative strength.
+
+\newpage
+\section{Classification, cross-entropy and evaluation}
+For binary labels $y_i$, let $z_i=\vv{x}_i^\top\vv{w}$ and $p_i=\sigma(z_i)$. Each example now has its own Bernoulli probability. Assume the labels are independent given inputs and weights.
+
+\begin{defbox}{Binary cross-entropy}
+The likelihood contribution is $p_i^{y_i}(1-p_i)^{1-y_i}$. The mean NLL is
+\[
+ J=-\frac1n\sum_i[y_i\log p_i+(1-y_i)\log(1-p_i)].
+\]
+Using Stage 2's derivative $p_i-y_i$ with respect to the score gives $\nabla J=A^\top(\vv{p}-\vv{y})/n$. Stage 5 will study how to minimise this loss iteratively.
+\end{defbox}
+
+\begin{exbox}{same accuracy, different loss}
+For labels $(1,0,1)$, model A predicts $(0.9,0.2,0.4)$ and model B predicts $(0.9,0.2,0.01)$. Both get two out of three right at threshold $0.5$. Their mean losses are
+\[
+ J_A=-\tfrac13\log(0.9\cdot0.8\cdot0.4)\approx0.415,\quad
+ J_B=-\tfrac13\log(0.9\cdot0.8\cdot0.01)\approx1.645.
+\]
+B assigns only one percent probability to the third true label. The loss captures how confident that mistake was.
+\end{exbox}
+
+\textbf{Numerical stability.} For one observation the loss equals $\log(1+e^z)-yz$. Use \texttt{np.logaddexp(0, z)} for the first term to avoid overflow. For multiple classes with softmax probabilities the NLL is $-\log p_{\text{true class}}$ per example.
+
+\begin{mlbox}
+\textbf{How to compare models.}
+\begin{enumerate}[itemsep=2pt]
+\item Fit weights and preprocessing on the training set.
+\item Choose hyperparameters such as $\lambda$ using validation loss.
+\item Once the choices are fixed, evaluate on a fresh test set. Keep examples from the same subject together when testing performance on new subjects.
+\end{enumerate}
+Repeatedly tuning against the test score lets test labels influence the model. The resulting score can overstate performance on fresh data.
+\end{mlbox}
+
+\newpage
+\section{Summary cheat sheet}
+\begin{center}
+\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{ll}
+\textbf{Question} & \textbf{Answer}\\\hline
+Which parameter best fits the data? & MLE maximises $\ell=\log p(D\mid\theta)$\\
+Which has largest posterior density? & MAP maximises $\ell+\log\pi(\theta)$\\
+Coin with $k$ heads in $n$ flips & $\hat\theta_{\rm ML}=k/n$\\
+Update $\mathrm{Beta}(a,b)$ & $A=a+k$, $B=b+n-k$\\
+Posterior mode for $A,B>1$ & $(A-1)/(A+B-2)$\\
+Predict next head & $A/(A+B)$\\
+Squared estimation error on average & $\mathrm{Bias}^2+\Var$\\
+Gaussian noise, common variance & Squared error\\
+Gaussian weight prior with that noise & Ridge, $\lambda=\sigma^2/\tau^2$ for summed loss\\
+Bernoulli labels & Binary cross-entropy
+\end{tabular}
+\end{center}
+
+\section{Exercises}
+\begin{enumerate}[itemsep=5pt]
+\item Eight of ten independent flips are heads. Write the likelihood for the count and find the MLE. What changes if you observe the exact sequence?
+\item For the same data start with $\mathrm{Beta}(3,3)$. Find the posterior, its mode and the probability of heads next.
+\item With a uniform prior and four heads in four trials, compare the MLE on $[0,1]$ with the posterior predictive probability. Explain the difference.
+\item For $(2,4,6,8)$ compute the Gaussian mean and variance MLEs and the unbiased variance estimate.
+\item An estimator has bias $-0.1$ and variance $0.02$. Would you prefer it under squared error to an unbiased estimator with variance $0.04$?
+\item A fixed model correctly classifies $900$ of $1{,}000$ i.i.d. test cases. Estimate its standard error and an approximate $95\%$ confidence interval.
+\item For the three-point line, solve ridge with $\lambda=1$ and an unpenalised intercept.
+\item If noise standard deviation doubles with prior variance fixed, what happens to $\lambda$? What if both standard deviations double?
+\item Derive the loss and score derivative when $y=0$ and $z=\log 3$.
+\item You tried 50 models, selecting the best by test accuracy. What has the test set become? How would you evaluate the selected model?
+\end{enumerate}
+
+\newpage
+\subsection*{Answers}
+\begin{enumerate}[itemsep=9pt]
+\item $\binom{10}{8}\theta^8(1-\theta)^2$ has log derivative $(8-10\theta)/[\theta(1-\theta)]$. The maximum is $0.8$. For a specific sequence remove the factor $45$, leaving the maximiser unchanged.
+\item Add eight successes and two failures to get $\mathrm{Beta}(11,5)$. Its mode is $10/14=5/7$. The predictive probability is $11/16$.
+\item The likelihood $\theta^4$ is increasing, so the MLE is $1$. The posterior is $\mathrm{Beta}(5,1)$ and averaging over its uncertainty gives $5/6$. Four heads still allow many plausible values below one.
+\item The mean is $5$, and squared deviations sum to $9+1+1+9=20$. The MLE is $20/4=5$ for variance. Dividing by three gives the unbiased estimate $20/3$.
+\item The first MSE is $0.01+0.02=0.03$, smaller than $0.04$. Prefer the first for the stated error criterion and bias and variance values.
+\item $\sqrt{0.9(0.1)/1000}\approx0.00949$. Take $0.9\pm1.96(0.00949)$ to get approximately $[0.8814,0.9186]$.
+\item $3c+3m=5$ and $3c+6m=6$. Subtract to get $m=1/3$ and substitute to get $c=4/3$. The slope shrinks and the line still passes through the sample means.
+\item Since $\lambda=\sigma^2/\tau^2$, doubling only $\sigma$ quadruples the penalty coefficient. Doubling both standard deviations leaves it unchanged.
+\item $\sigma(\log 3)=3/4$. The observed label has probability $1/4$, giving loss $\log4$ and derivative $p-y=3/4$. Decreasing the score would help.
+\item It has served as a validation set. Freeze the chosen model and measure performance on new, independent data from the target population.
+\end{enumerate}
+\section{Companion code}
+Run \texttt{python stage4\_numpy.py}. The script checks the coin estimates on a grid, computes posterior probabilities by numerical integration, compares estimators over repeated samples and fits the three-point line with both penalty conventions.
+\begin{keybox}
+\textbf{Try changing one thing.} Move the true coin probability from $0.6$ to $0.99$ in the repeated-sampling experiment. Predict which estimator wins before running it. Then increase the sample size and compare again.
+\end{keybox}
+\end{document}

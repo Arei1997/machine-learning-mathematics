@@ -1,0 +1,422 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,calc}
+\usepackage{multicol}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---------- boxes ----------
+\newtcolorbox{defbox}[1]{breakable,colback=teal!4,colframe=teal!55!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=#1}
+\newtcolorbox{mlbox}{breakable,colback=blue!4,colframe=blue!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=ML connection}
+\newtcolorbox{keybox}{breakable,colback=gray!6,colframe=gray!60,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{exbox}[1]{breakable,colback=orange!4,colframe=orange!60!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={Worked example: #1}}
+\newtcolorbox{warnbox}{breakable,colback=red!3,colframe=red!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Common pitfall}
+
+% ---------- notation ----------
+\newcommand{\R}{\mathbb{R}}
+\newenvironment{fig}[1]{\par\medskip\noindent\begin{minipage}{\linewidth}\centering\def\figcap{#1}}{\par\smallskip{\small\itshape\figcap\par}\end{minipage}\par\medskip}
+\tikzset{vec/.style={-{Stealth[length=2.2mm]},very thick},grd/.style={gray!25,very thin},ax/.style={->,gray!70}}
+\newcommand{\axes}[4]{\draw[grd] (#1,#2) grid (#3,#4); \draw[ax] (#1,0)--(#3,0); \draw[ax] (0,#2)--(0,#4);}
+\pgfplotsset{every axis/.append style={axis on top,axis lines=middle,tick label style={font=\scriptsize},label style={font=\small}}}
+\newcommand{\vv}[1]{\mathbf{#1}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\spn}{span}
+\DeclareMathOperator{\colsp}{C}
+\DeclareMathOperator{\nullsp}{N}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\newtheorem*{theorem}{Theorem}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+
+\newcommand{\E}{\mathbb E}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\newcommand{\dd}{\,\mathrm{d}}
+\raggedbottom
+\title{\textbf{Machine Learning Mathematics}\\[4pt]\large Stage 2: Calculus and Matrix Calculus}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+\vspace{-2em}
+\begin{keybox}
+\textbf{How to use these notes.} Keep a pencil handy. At each worked example, cover the answer and predict at least the sign or shape. Run \texttt{stage2\_numpy.py} to check your reasoning. Read alongside \emph{Mathematics for Machine Learning} (MML), chapter 5, and Parr \& Howard's \emph{The Matrix Calculus You Need for Deep Learning}.
+
+\textbf{Where we're going.} Stage 0 guessed a coin's bias by grid search. Stage 1 fitted a line by projection. Calculus gives us a way to solve both problems and to train models with millions of parameters.
+
+\textbf{Notation.} Vectors are columns. $\nabla f$ is a column for scalar $f$. A Jacobian has one row per output. All logs are natural.
+\end{keybox}
+\tableofcontents
+
+\newpage
+\section{From a change to a derivative}
+A model predicts $f(x)=x^2$. At $x=2$, how much will its output change if you increase the input by $0.01$? Squaring $2.01$ gives $4.0401$. The useful part is the pattern behind that answer.
+
+\begin{defbox}{Derivative}
+The average slope over a step $h$ approaches the instantaneous slope as the step shrinks, provided the limit exists:
+\[
+ f'(x)=\frac{\dd f}{\dd x}=\lim_{h\to0}\frac{f(x+h)-f(x)}{h}.
+\]
+\end{defbox}
+For $h\ne0$, cancel the common factor before taking the limit:
+\[
+ \frac{(x+h)^2-x^2}{h}=\frac{2xh+h^2}{h}=2x+h\longrightarrow 2x.
+\]
+So $f'(2)=4$. For small $h$, use the tangent line $f(2+h)\approx4+4h$. The missing term is exactly $h^2$, just $0.0001$ for our step.
+
+\begin{fig}{The tangent predicts the change well near $2$. At $3$ it predicts $8$ when the true output is $9$.}
+\begin{tikzpicture}
+\begin{axis}[width=10cm,height=5.6cm,xmin=0,xmax=3.3,ymin=0,ymax=11,xtick={0,1,2,3},ytick={0,4,8,9},axis lines=left,xlabel style={at={(axis description cs:1.04,0)},anchor=west},xlabel=$x$]
+\addplot[domain=0:3.25,teal!70!black,very thick] {x^2};
+\addplot[domain=1:3.25,blue,dashed,thick] {4*x-4};
+\addplot[only marks,black] coordinates {(2,4)};
+\draw[red,thick] (axis cs:3,8)--(axis cs:3,9);
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+\begin{mlbox}
+Replace $x$ by one weight and $f$ by a loss. A positive slope tells you that a sufficiently small decrease in the weight will reduce the loss. It tells you nothing about the safety of a large jump.
+\end{mlbox}
+\textbf{Checking by computer.} A centred difference uses two evaluations:
+\[
+ f'(x)\approx\frac{f(x+h)-f(x-h)}{2h}.
+\]
+For a quadratic the $h^2$ terms cancel exactly in real arithmetic. For general smooth functions, try several steps. Very tiny steps lose precision when subtracting almost equal numbers.
+
+\newpage
+\section{Derivative rules and the chain rule}
+For differentiable functions $u(x)$ and $v(x)$, with constants $a,b$:
+\begin{center}
+\renewcommand{\arraystretch}{1.55}
+\begin{tabular}{ll|ll}
+Function & Derivative & Function & Derivative\\\hline
+$a$ & $0$ & $au+bv$ & $au'+bv'$\\
+$x^k$ & $kx^{k-1}$ & $uv$ & $u'v+uv'$\\
+$e^x$ & $e^x$ & $u/v$ & $(u'v-uv')/v^2$\\
+$\log x$ & $1/x$ & $u(v(x))$ & $u'(v(x))v'(x)$
+\end{tabular}
+\end{center}
+Use these where the expressions are defined. In particular, $x>0$ for $\log x$ and $v\ne0$ for division.
+
+\begin{defbox}{Chain rule}
+If $z=g(x)$ and $y=f(z)$, then $\dfrac{\dd y}{\dd x}=\dfrac{\dd y}{\dd z}\dfrac{\dd z}{\dd x}$.
+A small step $\Delta x$ produces about $g'(x)\Delta x$ in $z$. The outer function multiplies this change by $f'(z)$.
+\end{defbox}
+
+\begin{exbox}{the sigmoid from Stage 0}
+Write $s=\sigma(x)=(1+e^{-x})^{-1}$. Work from the outside in:
+\[
+ s'=-(1+e^{-x})^{-2}(-e^{-x})
+ =\frac{1}{1+e^{-x}}\frac{e^{-x}}{1+e^{-x}}=s(1-s).
+\]
+At $x=0$, $s=1/2$ and $s'=1/4$. This is the largest slope because $s(1-s)=1/4-(s-1/2)^2$.
+\end{exbox}
+\textbf{Try this.} Differentiate $\log(1+e^x)$. The outer log gives $1/(1+e^x)$ and the inner derivative gives $e^x$. Their product is $\sigma(x)$.
+
+\begin{warnbox}
+$\mathrm{ReLU}(x)=\max(0,x)$ has slope $0$ on the left and $1$ on the right. At zero the slopes disagree. A library may choose $0$ there, while a centred difference gives $1/2$. Avoid such points when checking derivatives.
+\end{warnbox}
+\textbf{Why gradients can vanish.} Chain ten sigmoids with unit weights. The absolute derivative is at most $(1/4)^{10}\approx9.54\times10^{-7}$. Real networks also multiply by weight matrices, which can amplify or shrink the signal.
+
+\newpage
+\section{Finding a maximum}
+At a smooth interior maximum or minimum, a nonzero slope would give a direction of improvement. Hence $f'(x)=0$. Such a point is called \emph{stationary}. You still need to check what kind of point it is.
+
+\begin{defbox}{Curvature}
+The second derivative $f''$ measures how the slope changes. At a stationary point, positive second derivative gives a local minimum, negative gives a local maximum and zero leaves the question open.
+\end{defbox}
+For example, $x^4$ and $x^3$ both have $f'(0)=f''(0)=0$. Only the first has a minimum there. On a closed interval also check the endpoints and any points where the derivative fails to exist.
+
+\begin{exbox}{proving the coin result from Stage 0}
+Three heads and two tails give log-likelihood
+\[
+ \ell(\theta)=3\log\theta+2\log(1-\theta),\quad 0<\theta<1.
+\]
+The inner derivative of $1-\theta$ is $-1$, so
+\[
+ \ell'(\theta)=\frac3\theta-\frac2{1-\theta}
+ =\frac{3-5\theta}{\theta(1-\theta)}.
+\]
+The denominator is positive throughout. The slope is positive before $3/5$, zero at $3/5$ and negative afterwards. This proves the unique global maximum is $\hat\theta=0.6$. As a check,
+\[
+ \ell''(\theta)=-\frac3{\theta^2}-\frac2{(1-\theta)^2}<0.
+\]
+\end{exbox}
+\begin{fig}{Log-likelihood rises to the estimate and falls away on both sides.}
+\begin{tikzpicture}
+\begin{axis}[width=10cm,height=5cm,axis lines=left,xlabel style={at={(axis description cs:1.04,0)},anchor=west},xmin=0,xmax=1,ymin=-9,ymax=-3,xtick={0,0.2,0.4,0.6,0.8,1},xlabel=$\theta$]
+\addplot[teal!70!black,very thick,domain=.04:.98,samples=100] {3*ln(x)+2*ln(1-x)};
+\draw[dashed] (axis cs:.6,-9)--(axis cs:.6,-3.365);
+\addplot[only marks,black] coordinates {(.6,-3.365)};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+\textbf{What if all five flips are heads?} $5\log\theta$ increases all the way to $\theta=1$. On $(0,1)$ no maximum is attained. Include the endpoint and the best estimate is $1$.
+
+\newpage
+\section{Partial derivatives and gradients}
+Let $f(x,y)=x^2+xy+2y^2$. To measure how $x$ matters, freeze $y$. Swap roles to measure how $y$ matters:
+\[
+ \frac{\partial f}{\partial x}=2x+y,\qquad
+ \frac{\partial f}{\partial y}=x+4y.
+\]
+\begin{defbox}{Gradient and local change}
+Stack the partial derivatives of $f:\R^d\to\R$ into a column. For differentiable $f$ and small $\vv{h}$,
+\[
+ \nabla f=\begin{bmatrix}\partial f/\partial x_1\\\vdots\\\partial f/\partial x_d\end{bmatrix},
+ \qquad f(\vv{x}+\vv{h})\approx f(\vv{x})+\nabla f(\vv{x})^\top\vv{h}.
+\]
+\end{defbox}
+\begin{exbox}{a direction in which the loss barely changes}
+At $(1,2)$ we have $f=11$ and $\nabla f=(4,9)^\top$. Moving by $\vv{h}=(0.09,-0.04)^\top$ gives predicted change $4(0.09)-9(0.04)=0$. The actual change is
+\[
+ 0.09^2+0.09(-0.04)+2(-0.04)^2=0.0077.
+\]
+Halving the step divides this error by four. The linear prediction missed only quadratic terms.
+\end{exbox}
+\textbf{Steepest ascent.} The derivative along a unit vector $\vv{u}$ is the derivative of $f(\vv{x}+t\vv{u})$ at $t=0$. By the chain rule it is
+\[
+ D_{\vv{u}}f=\nabla f^\top\vv{u}=\norm{\nabla f}_2\cos\theta
+\]
+for a nonzero gradient, using the angle formula from Stage 1. The largest value occurs along the gradient. The most negative occurs in the opposite direction. A tangent to a smooth level curve has zero directional derivative.
+
+\begin{mlbox}
+Gradient descent takes $\vv{x}_{\rm new}=\vv{x}-\eta\nabla f$ for a positive learning rate $\eta$. The predicted change is $-\eta\norm{\nabla f}^2$. Here $\eta=0.1$ moves $(1,2)$ to $(0.6,1.1)$ and reduces $11$ to $3.44$. Try $\eta=1$ in the companion to see why step size matters.
+\end{mlbox}
+
+\newpage
+\section{Jacobians and the vector chain rule}
+If a layer produces $m$ numbers, we need to know how each depends on each of the $d$ inputs.
+\begin{defbox}{Jacobian}
+For $\vv{f}:\R^d\to\R^m$, define $(J_f)_{ij}=\partial f_i/\partial x_j$. The local linear map is
+\[
+ \underbrace{\Delta\vv{f}}_{m\times1}\approx
+ \underbrace{J_f}_{m\times d}\underbrace{\Delta\vv{x}}_{d\times1}.
+\]
+When $f$ is scalar, $J_f=(\nabla f)^\top$.
+\end{defbox}
+
+\begin{exbox}{two outputs sharing an input}
+Take $\vv{f}(x,y)=(xy,x+y^2)^\top$. Differentiate each row:
+\[
+ J_f=\begin{bmatrix}y&x\\1&2y\end{bmatrix},\qquad
+ J_f(1,2)=\begin{bmatrix}2&1\\1&4\end{bmatrix}.
+\]
+For $\Delta\vv{x}=(0.1,0)^\top$ only the first column contributes. The outputs change by $(0.2,0.1)^\top$, exactly here because both are linear in $x$ for fixed $y$.
+\end{exbox}
+\textbf{Composing layers.} Feed $\vv{z}=\vv{f}(\vv{x})$ to $\vv{g}:\R^m\to\R^k$. Substitute the first local change into the second:
+\[
+ \Delta\vv{g}\approx J_g(\vv{z})\Delta\vv{z}
+ \approx J_g(\vv{z})J_f(\vv{x})\Delta\vv{x}.
+\]
+So $J_{g\circ f}=J_gJ_f$. For a scalar loss $L$ on the output of $\vv{f}$, transpose the row derivative to get
+\begin{keybox}
+\[
+ \nabla_{\vv{x}}L=J_f^\top\nabla_{\vv{z}}L.
+\]
+\end{keybox}
+The transpose sends sensitivities backwards. For $L=3z_1-z_2$ above, the input gradient at $(1,2)$ is $(5,-1)^\top$. Verify by differentiating $3xy-x-y^2$ directly.
+
+\textbf{Two shortcuts.} An affine layer $\vv{z}=W\vv{x}+\vv{b}$ has Jacobian $W$. An elementwise activation has a diagonal Jacobian, since output $i$ only reads input $i$. Multiply by the diagonal entries directly to save memory.
+
+\newpage
+\section{Hessians and Taylor approximations}
+The gradient itself is a vector function. Its Jacobian tells us how fast the slope changes in every direction.
+
+\begin{defbox}{Hessian}
+For twice continuously differentiable scalar $f$, $H_{ij}=\partial^2 f/(\partial x_i\partial x_j)$. Mixed partials agree, giving a symmetric matrix. The second-order Taylor approximation is
+\[
+ f(\vv{x}+\vv{h})\approx f(\vv{x})+\nabla f^\top\vv{h}
+ +\tfrac12\vv{h}^\top H\vv{h},
+\]
+with derivatives evaluated at $\vv{x}$. It is exact for a quadratic.
+\end{defbox}
+\begin{exbox}{recovering the missing change}
+For $f=x^2+xy+2y^2$, differentiate $(2x+y,x+4y)^\top$:
+\[
+ H=\begin{bmatrix}2&1\\1&4\end{bmatrix},\qquad
+ \tfrac12\vv{h}^\top H\vv{h}=h_1^2+h_1h_2+2h_2^2.
+\]
+This is precisely the $0.0077$ from Section 4. Completing the square gives $(h_1+h_2/2)^2+7h_2^2/4$, positive for every nonzero step. The origin has gradient zero and is the unique global minimum.
+\end{exbox}
+
+\textbf{Reading curvature with Stage 1.} For a unit eigenvector $\vv{u}$ of $H$, the curvature $\vv{u}^\top H\vv{u}$ is its eigenvalue. At a stationary point:
+\begin{itemize}[itemsep=3pt]
+\item All positive eigenvalues give a strict local minimum.
+\item All negative give a strict local maximum.
+\item Both signs give a saddle. For $x^2-y^2$ the origin looks like a minimum along $x$ and a maximum along $y$.
+\item Zero eigenvalues without both signs may require higher-order terms.
+\end{itemize}
+\begin{mlbox}
+If $H$ is positive semidefinite everywhere on $\R^d$, the function is convex. Restrict it to any line and its second derivative is nonnegative. A stationary point then minimises the function globally. This will explain why solving one linear system suffices for least squares.
+\end{mlbox}
+
+\newpage
+\section{Matrix calculus and least squares}
+A differential $\dd f$ records the linear part of the change in $f$. To find a column gradient, rearrange until you can read off the vector multiplying $\dd\vv{x}$:
+\[
+ \dd f=(\nabla_{\vv{x}} f)^\top\dd\vv{x}.
+\]
+For fixed $\vv{a}$, $\dd(\vv{a}^\top\vv{x})=\vv{a}^\top\dd\vv{x}$. For a square matrix $B$, apply the product rule to both appearances of $\vv{x}$:
+\begin{align*}
+ \dd(\vv{x}^\top B\vv{x})
+ &= (\dd\vv{x})^\top B\vv{x}+\vv{x}^\top B\dd\vv{x}\\
+ &= \vv{x}^\top(B^\top+B)\dd\vv{x}.
+\end{align*}
+We transposed the first scalar. The gradient is $(B+B^\top)\vv{x}$, reducing to $2B\vv{x}$ when $B$ is symmetric.
+
+\begin{defbox}{Squared loss}
+Let $A\in\R^{n\times d}$, $\vv{w}\in\R^d$, $\vv{b}\in\R^n$. Set $\vv{r}=A\vv{w}-\vv{b}$ and $L=\tfrac12\vv{r}^\top\vv{r}$. Since $\dd\vv{r}=A\dd\vv{w}$,
+\[
+ \dd L=\vv{r}^\top A\dd\vv{w},\qquad
+ \nabla L=A^\top(A\vv{w}-\vv{b}),\qquad H=A^\top A.
+\]
+\end{defbox}
+Set the gradient to zero to obtain $A^\top A\hat{\vv{w}}=A^\top\vv{b}$. For any $\vv{v}$, $\vv{v}^\top H\vv{v}=\norm{A\vv{v}}^2\ge0$. A solution is a global minimum, unique when $A$ has independent columns.
+
+\begin{exbox}{Stage 1's line, now by differentiation}
+For $(0,1),(1,2),(2,2)$ and $y=c+mx$, take $\vv{w}=(c,m)^\top$. Then
+\[
+ A=\begin{bmatrix}1&0\\1&1\\1&2\end{bmatrix},\quad
+ \vv{b}=\begin{bmatrix}1\\2\\2\end{bmatrix},\qquad
+ \nabla L=\begin{bmatrix}3c+3m-5\\3c+5m-6\end{bmatrix}.
+\]
+Equating both entries to zero gives $2m=1$ by subtraction, then $c=7/6$. The gradient vanishes because the residual is perpendicular to each column of $A$.
+\end{exbox}
+Use \texttt{np.linalg.lstsq} for fitting. Forming $A^\top A$ can magnify numerical errors. The equations are useful for the derivation even when you solve another way.
+
+\newpage
+\section{Backpropagation through a layer}
+Given $\vv{x}\in\R^d$, a layer computes $\vv{z}=W\vv{x}+\vv{b}$ with $W\in\R^{m\times d}$ and $\vv{b}\in\R^m$. Suppose the rest of the network has already passed back $\vv{g}=\nabla_{\vv{z}}L$.
+
+\begin{defbox}{Gradients with respect to a matrix}
+Define $(\nabla_W L)_{ij}=\partial L/\partial W_{ij}$. Since $z_i=\sum_j W_{ij}x_j+b_i$, changing $W_{ij}$ affects only $z_i$, with slope $x_j$. Thus
+\[
+ \boxed{\nabla_W L=\vv{g}\vv{x}^\top,\qquad
+ \nabla_{\vv{b}}L=\vv{g},\qquad \nabla_{\vv{x}}L=W^\top\vv{g}.}
+\]
+The outer product has exactly the shape of $W$. If several examples share $W$, sum their contributions for a summed loss, or average them for a mean loss.
+\end{defbox}
+
+\begin{exbox}{one training example}
+Predict $p=\sigma(z)$ with $z=\vv{w}^\top\vv{x}+b$. Use $\vv{x}=(2,-1)^\top$, $\vv{w}=(1,2)^\top$, $b=0$, target $y=1$ and $L=-\log p$.
+
+\textbf{Forward.} $z=2-2=0$, $p=1/2$, $L=\log 2$.
+
+\textbf{Backward.} Reuse the forward values:
+\[
+ \frac{\partial L}{\partial p}=-2,\qquad
+ \frac{\partial p}{\partial z}=\tfrac14,\qquad
+ \frac{\partial L}{\partial z}=-\tfrac12.
+\]
+Therefore $\nabla_{\vv{w}} L=-\vv{x}/2=(-1,1/2)^\top$ and $\partial L/\partial b=-1/2$. Increasing the first weight raises $z$, so the negative sign makes sense.
+\end{exbox}
+\begin{mlbox}
+For either label $y\in\{0,1\}$ use $L=-y\log p-(1-y)\log(1-p)$. The same chain gives
+\[
+ \frac{\partial L}{\partial z}=
+ \left(-\frac{y}{p}+\frac{1-y}{1-p}\right)p(1-p)=p-y.
+\]
+Stage 4 explains why a probability model leads to this loss.
+\end{mlbox}
+\textbf{Shared paths.} If a value feeds two branches, add both contributions. For $a=x^2$, $b=3x$, $L=a+b$, backpropagation returns $2x+3$. Dropping a branch loses part of the derivative.
+
+\newpage
+\section{Integration and area}
+Stage 3 will ask for the probability that a measurement falls inside an interval. We need one more idea to answer it.
+
+\begin{defbox}{Definite integral}
+Split $[a,b]$ into $n$ pieces of width $\Delta x=(b-a)/n$. For continuous $f$ the signed area is the limit of rectangle sums:
+\[
+ \int_a^b f(x)\dd x=\lim_{n\to\infty}\sum_{i=1}^n f(a+i\Delta x)\Delta x.
+\]
+\end{defbox}
+\begin{fig}{Four right-endpoint rectangles overestimate the area under $2x$ on $[0,1]$. Their total is $1.25$.}
+\begin{tikzpicture}[x=7cm,y=1.65cm]
+\foreach \i in {1,...,4}{\draw[fill=teal!12,draw=teal] ({(\i-1)/4},0) rectangle ({\i/4},{\i/2});}
+\draw[->] (0,0)--(1.12,0) node[right] {$x$};
+\draw[->] (0,0)--(0,2.25);
+\draw[very thick,blue] (0,0)--(1,2) node[right] {$2x$};
+\foreach \x in {0,0.25,0.5,0.75,1}{\node[below] at (\x,0) {\small $\x$};}
+\node[left] at (0,2) {$2$};
+\end{tikzpicture}
+\end{fig}
+\textbf{Fundamental theorem of calculus.} If $F'=f$ and $f$ is continuous, then $\int_a^b f(x)\dd x=F(b)-F(a)$. Conversely the accumulated area $\int_a^t f(x)\dd x$ has derivative $f(t)$. A small extra strip has area about $f(t)\Delta t$.
+
+\begin{exbox}{how much lies in the right half?}
+An antiderivative of $2x$ is $x^2$. Hence
+\[
+ \int_0^1 2x\dd x=1,\qquad \int_{1/2}^1 2x\dd x=1-\tfrac14=\tfrac34.
+\]
+Half the width contains three quarters of the area. A density can have height greater than one.
+\end{exbox}
+\textbf{Substitution reverses the chain rule.} For $u=x^2$, $\dd u=2x\dd x$. Transform both endpoints as well:
+\[
+ \int_0^2 2xe^{-x^2}\dd x=\int_0^4 e^{-u}\dd u=[-e^{-u}]_0^4=1-e^{-4}.
+\]
+
+\newpage
+\section{Summary cheat sheet}
+\begin{center}
+\renewcommand{\arraystretch}{1.65}
+\begin{tabular}{ll}
+\textbf{Question} & \textbf{Tool}\\\hline
+How fast does $f$ change? & $f'(x)=\lim_{h\to0}(f(x+h)-f(x))/h$\\
+Two nested functions & $(f\circ g)'=(f'\circ g)g'$\\
+Slope along a unit vector & $\nabla f^\top\vv{u}$\\
+Vector output & $J_{ij}=\partial f_i/\partial x_j$\\
+Scalar loss through $\vv{z}=f(\vv{x})$ & $\nabla_{\vv{x}} L=J_f^\top\nabla_{\vv{z}} L$\\
+Curvature along $\vv{u}$ & $\vv{u}^\top H\vv{u}$\\
+Quadratic form & $\nabla(\vv{x}^\top B\vv{x})=(B+B^\top)\vv{x}$\\
+Half squared error & $\nabla_{\vv{w}} L=A^\top(A\vv{w}-\vv{b})$\\
+Affine layer & $\nabla_W L=(\nabla_{\vv{z}} L)\vv{x}^\top$\\
+Area & $\int_a^b F'(x)\dd x=F(b)-F(a)$ for continuous $F'$
+\end{tabular}
+\end{center}
+\section{Exercises}
+\begin{enumerate}[itemsep=5pt]
+\item Use the limit definition for $f(x)=3x^2-2x$. Predict $f(1.01)$ by a tangent.
+\item Differentiate $x\log(1+x^2)$ and $e^{3x^2}$.
+\item Maximise $7\log p+3\log(1-p)$ on $(0,1)$. Explain why the maximum is global.
+\item Find the gradient of $x^2y+y^3$ at $(2,1)$ and the slope along $(3,4)^\top$ per unit distance.
+\item Compute the Jacobian of $(x+2y,xy)^\top$ at $(2,3)$. Backpropagate an output gradient of $(1,-2)^\top$.
+\item Classify the origin for $x^2+4xy+y^2$ using two directions.
+\item For $B=\begin{bmatrix}1&2\\0&3\end{bmatrix}$, expand $\vv{x}^\top B\vv{x}$ and check the gradient formula.
+\item Add $\lambda\norm{\vv{w}}^2/2$ to Section 7's loss for $\lambda>0$. Derive the new normal equations and explain uniqueness.
+\item If $\vv{g}=(2,-1)^\top$ and $\vv{x}=(3,0,1)^\top$, find $\nabla_W L$. Why is a column zero?
+\item Choose $c$ so $\int_0^1 cx^2\dd x=1$. How much area lies below $x=1/2$?
+\end{enumerate}
+
+\newpage
+\subsection*{Answers}
+\begin{enumerate}[itemsep=9pt]
+\item The difference quotient is $6x+3h-2$, giving $6x-2$ in the limit. At $1$, the value is $1$ and the slope is $4$. Predict $1+4(0.01)=1.04$.
+\item Product then chain gives $\log(1+x^2)+2x^2/(1+x^2)$. The exponential gives $6xe^{3x^2}$.
+\item The slope $(7-10p)/(p(1-p))$ switches from positive to negative at $0.7$. This is the only switch and the function rises then falls throughout the interval.
+\item $(2xy,x^2+3y^2)^\top=(4,7)^\top$. Normalise the direction to get $(12+28)/5=8$.
+\item $J=\begin{bmatrix}1&2\\3&2\end{bmatrix}$. The input gradient is $J^\top(1,-2)^\top=(-5,-2)^\top$.
+\item At $(t,t)$ the value is $6t^2$ and at $(t,-t)$ it is $-2t^2$. Both signs occur arbitrarily close to the stationary origin, so it is a saddle.
+\item $x_1^2+2x_1x_2+3x_2^2$ gives $(2x_1+2x_2,2x_1+6x_2)^\top=(B+B^\top)\vv{x}$.
+\item Add $\lambda\vv{w}$ to the gradient. Then $(A^\top A+\lambda I)\vv{w}=A^\top\vv{b}$. The Hessian has quadratic form $\norm{A\vv{v}}^2+\lambda\norm{\vv{v}}^2>0$ for nonzero $\vv{v}$, even with dependent columns.
+\item $\begin{bmatrix}6&0&2\\-3&0&-1\end{bmatrix}$. The second feature is zero, so changing its weights has no effect on this example.
+\item $[cx^3/3]_0^1=c/3$, giving $c=3$. The area up to $1/2$ is $(1/2)^3=1/8$.
+\end{enumerate}
+\section{Companion code}
+Run \texttt{python stage2\_numpy.py} in this folder. The script checks derivatives by perturbing one entry at a time, compares least squares with NumPy, and checks the gradient of a whole weight matrix.
+\begin{keybox}
+\textbf{Try changing one thing.} Replace the step in the numerical derivative by $10^{-15}$. Which checks fail? Restore the step and try a non-square weight matrix with one zero input. Predict the zero column before printing the gradient.
+\end{keybox}
+\end{document}

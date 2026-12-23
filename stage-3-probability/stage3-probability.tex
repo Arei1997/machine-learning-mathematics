@@ -1,0 +1,437 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,calc}
+\usepackage{multicol}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---------- boxes ----------
+\newtcolorbox{defbox}[1]{breakable,colback=teal!4,colframe=teal!55!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=#1}
+\newtcolorbox{mlbox}{breakable,colback=blue!4,colframe=blue!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=ML connection}
+\newtcolorbox{keybox}{breakable,colback=gray!6,colframe=gray!60,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{exbox}[1]{breakable,colback=orange!4,colframe=orange!60!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title={Worked example: #1}}
+\newtcolorbox{warnbox}{breakable,colback=red!3,colframe=red!50!black,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Common pitfall}
+
+% ---------- notation ----------
+\newcommand{\R}{\mathbb{R}}
+\newenvironment{fig}[1]{\par\medskip\noindent\begin{minipage}{\linewidth}\centering\def\figcap{#1}}{\par\smallskip{\small\itshape\figcap\par}\end{minipage}\par\medskip}
+\tikzset{vec/.style={-{Stealth[length=2.2mm]},very thick},grd/.style={gray!25,very thin},ax/.style={->,gray!70}}
+\newcommand{\axes}[4]{\draw[grd] (#1,#2) grid (#3,#4); \draw[ax] (#1,0)--(#3,0); \draw[ax] (0,#2)--(0,#4);}
+\pgfplotsset{every axis/.append style={axis on top,axis lines=middle,tick label style={font=\scriptsize},label style={font=\small}}}
+\newcommand{\vv}[1]{\mathbf{#1}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\spn}{span}
+\DeclareMathOperator{\colsp}{C}
+\DeclareMathOperator{\nullsp}{N}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\newtheorem*{theorem}{Theorem}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+
+\newcommand{\E}{\mathbb E}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\newcommand{\dd}{\,\mathrm{d}}
+\raggedbottom
+\title{\textbf{Machine Learning Mathematics}\\[4pt]\large Stage 3: Probability}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+\vspace{-2em}
+\begin{keybox}
+\textbf{How to use these notes.} Draw a table or count outcomes before reaching for a formula. Compare your answers with the simulations in \texttt{stage3\_numpy.py}. Read alongside MML chapter 6, Blitzstein \& Hwang's \emph{Introduction to Probability} and MacKay chapter 2.
+
+\textbf{The question.} If a coin has heads probability $0.6$, how often will five flips give three heads? In Stage 4 we'll reverse the question and use five observations to learn about the coin.
+
+\textbf{Notation.} $X$ denotes a random variable, $x$ a possible value. $P(A)$ is the probability of event $A$. We use $p$ for a mass function or density and $\E$ for expectation.
+\end{keybox}
+\tableofcontents
+
+\newpage
+\section{Outcomes, events and counting}
+Flip a coin twice and record the order. The sample space is $\Omega=\{HH,HT,TH,TT\}$. An event is any subset here. For example, exactly one head corresponds to $\{HT,TH\}$.
+
+\begin{defbox}{Probability rules}
+Probabilities are nonnegative, $P(\Omega)=1$, and probabilities add for disjoint events (including countable disjoint collections). In particular,
+\[
+ P(A^c)=1-P(A),\qquad P(A\cup B)=P(A)+P(B)-P(A\cap B).
+\]
+The subtraction corrects for counting the overlap twice.
+\end{defbox}
+
+\begin{exbox}{at least one head}
+Assume the four strings are equally likely. Let $A$ mean heads first and $B$ mean heads second. Then
+\[
+ P(A\cup B)=\tfrac12+\tfrac12-\tfrac14=\tfrac34.
+\]
+The complement gives the same answer faster. Only $TT$ fails, so the probability is $1-1/4$.
+\end{exbox}
+
+\textbf{Counting larger spaces.} There are $2^5=32$ strings in five flips. To count strings with exactly three heads, choose three of the five positions. There are $5\cdot4\cdot3$ ways to pick them in order, but each set of positions occurs $3!=6$ times. Divide:
+\[
+ \binom{5}{3}=\frac{5!}{3!\,2!}=10,\qquad
+ \binom{n}{k}=\frac{n!}{k!(n-k)!}.
+\]
+Here $n!=n(n-1)\cdots1$ and $0!=1$. When all 32 strings have equal probability, the chance of three heads is $10/32$.
+
+\begin{warnbox}
+Counting favourable outcomes and dividing by the total works only for equally likely outcomes. Even with a fair coin and independent flips, the six possible head counts $0,\ldots,5$ have unequal probabilities. There is one way to get five heads and ten ways to get three.
+\end{warnbox}
+
+\textbf{Random variables.} A random variable assigns a number to each outcome. If $K$ counts heads, then $K(HHTHT)=3$. Several strings map to the same number. To find $P(K=3)$, add the probabilities of all ten strings that map to $3$.
+
+\newpage
+\section{Conditioning and independence}
+A spam filter looks for a particular word. Here are the counts in a collection of $1{,}000$ emails. Imagine selecting one uniformly at random.
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{lrr|r}
+ & Word $W$ & No word $W^c$ & Total\\\hline
+Spam $S$ & 80 & 20 & 100\\
+Other $S^c$ & 90 & 810 & 900\\\hline
+Total & 170 & 830 & 1000
+\end{tabular}
+\end{center}
+
+\begin{defbox}{Conditional probability}
+Restrict attention to the outcomes in $B$ and rescale their probabilities to sum to one:
+\[
+ P(A\mid B)=\frac{P(A\cap B)}{P(B)},\quad P(B)>0.
+\]
+Rearranging gives the product rule $P(A\cap B)=P(A\mid B)P(B)$.
+\end{defbox}
+
+\begin{exbox}{which denominator?}
+Among spam emails, $80/100=80\%$ contain the word. Among emails with the word, $80/170\approx47.1\%$ are spam. The numerator stays fixed. The condition tells you which total to divide by.
+\end{exbox}
+
+\textbf{Independence.} $A$ and $B$ are independent if $P(A\cap B)=P(A)P(B)$. For $P(B)>0$ this means $P(A\mid B)=P(A)$. Here $0.08\ne0.1(0.17)$, so the word carries information about spam.
+
+\begin{warnbox}
+Disjoint events with positive probabilities cannot be independent. If one happens, the other becomes impossible. For a single roll of a fair die, rolling a two and rolling a five are disjoint. Their joint probability is $0$, while the product is $1/36$.
+\end{warnbox}
+\textbf{Longer chains.} Applying the product rule twice gives, when the conditionals exist,
+\[
+ P(A\cap B\cap C)=P(A)P(B\mid A)P(C\mid A\cap B).
+\]
+This factorisation also works for dependent events. A language model uses the same rule to assign a probability to a sequence using the preceding tokens at every step.
+
+\newpage
+\section{Total probability and Bayes' rule}
+Suppose you know how often each class generates the word, but you want to predict the class from the word. First recover the size of the group containing the word.
+
+\begin{fig}{Multiply along each path. Add the two paths ending in $W$ to get the chance of seeing the word.}
+\begin{tikzpicture}[every node/.style={font=\small}]
+\node (r) at (0,0) {Email};
+\node (s) at (3,1.1) {$S$};
+\node (n) at (3,-1.1) {$S^c$};
+\draw[->] (r)--node[above] {$0.1$}(s);
+\draw[->] (r)--node[below] {$0.9$}(n);
+\foreach \a/\y/\b/\p/\q/\c in {s/1.8/W/0.8/0.08/teal,s/.4/W^c/0.2/0.02/black,n/-.4/W/0.1/0.09/teal,n/-1.8/W^c/0.9/0.81/black}{
+\draw[->,\c] (\a)--node[above] {$\p$}(6,\y) node[right] {$\b\quad \q$};}
+\end{tikzpicture}
+\end{fig}
+\begin{defbox}{Total probability and Bayes' rule}
+Let the classes $C_i$ be disjoint, exhaustive and of positive probability. Then
+\[
+ P(W)=\sum_i P(W\mid C_i)P(C_i),\qquad
+ P(C_j\mid W)=\frac{P(W\mid C_j)P(C_j)}{P(W)}
+\]
+for $P(W)>0$. The second identity follows by writing the joint probability in both orders.
+\end{defbox}
+\begin{exbox}{the effect of a changing base rate}
+Our original spam probability after seeing the word is
+\[
+ \frac{0.8(0.1)}{0.8(0.1)+0.1(0.9)}=\frac8{17}.
+\]
+Now suppose only $1\%$ of mail is spam, keeping both word rates fixed. The result drops to $0.008/(0.008+0.099)\approx7.5\%$. The same evidence means something different in a new population.
+\end{exbox}
+\begin{mlbox}
+For two features, \emph{naive Bayes} assumes conditional independence given class $C$, so $P(W,V\mid C)=P(W\mid C)P(V\mid C)$. Multiply this by the prior $P(C)$ and normalise over classes. Related words can violate this assumption and lead to overconfident predictions.
+\end{mlbox}
+
+\newpage
+\section{Discrete distributions}
+A probability mass function (PMF) assigns $p_X(x)=P(X=x)$ to each possible value. The masses are nonnegative and sum to one. The set of values with positive mass is the discrete support.
+
+\begin{defbox}{Bernoulli and binomial}
+One binary trial $X\sim\mathrm{Bernoulli}(\theta)$ gives $1$ with probability $\theta$ and $0$ with probability $1-\theta$. For $n$ independent trials with the same success probability, the count $K=\sum_i X_i$ has a binomial distribution:
+\[
+ P(K=k)=\binom{n}{k}\theta^k(1-\theta)^{n-k},\qquad k=0,\ldots,n.
+\]
+\end{defbox}
+\begin{exbox}{the difference between a sequence and a count}
+For $\theta=0.6$, the particular string $HHHTT$ has probability $0.6^3(0.4)^2=0.03456$. Each of the ten strings with three heads has that probability. Hence $P(K=3)=0.3456$.
+\end{exbox}
+\begin{fig}{Binomial masses for $n=5$ and $\theta=0.6$. The six bar heights sum to one.}
+\begin{tikzpicture}
+\begin{axis}[ybar,bar width=16pt,width=10cm,height=5.2cm,axis lines=left,xlabel style={at={(axis description cs:1.04,0)},anchor=west},xmin=-.6,xmax=5.6,ymin=0,ymax=.4,xtick={0,1,2,3,4,5},xlabel=$k$,ylabel={$P(K=k)$}]
+\addplot[fill=teal!40,draw=teal!80!black] coordinates {(0,.01024)(1,.0768)(2,.2304)(3,.3456)(4,.2592)(5,.07776)};
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+\textbf{Categorical outcomes.} For a single label $Y\in\{1,\ldots,C\}$ assign probabilities $\pi_j\ge0$ with $\sum_j\pi_j=1$. Stage 0's softmax converts arbitrary scores into just such a vector. With probabilities $(0.1,0.6,0.3)$, class 2 is most likely but the chance of another class is $0.4$.
+
+\textbf{Check yourself.} Does a binomial model fit five predictions on copies of the same image by a deterministic classifier? Once you know the first outcome you know all five. Counting repeated copies as independent would exaggerate the information available.
+
+\newpage
+\section{Continuous distributions and the CDF}
+For an ideal continuous measurement with a density, every exact value has probability zero. Intervals can still have positive probability. Think of the area calculation from Stage 2.
+
+\begin{defbox}{Probability density function (PDF)}
+A density $p(x)$ satisfies $p(x)\ge0$ and $\int_{-\infty}^{\infty}p(x)\dd x=1$. Then
+\[
+ P(a<X\le b)=\int_a^b p(x)\dd x.
+\]
+The cumulative distribution function (CDF) is $F(t)=P(X\le t)$. Thus $P(a<X\le b)=F(b)-F(a)$, and $F'(t)=p(t)$ where $p$ is continuous.
+\end{defbox}
+
+\begin{exbox}{a density taller than one}
+Let $p(x)=2x$ on $[0,1]$ and zero elsewhere. Integrating from the left gives
+\[
+ F(t)=\begin{cases}0&t<0,\\t^2&0\le t\le1,\\1&t>1.\end{cases}
+\]
+So $P(0.5<X\le0.9)=0.81-0.25=0.56$. The median solves $F(m)=1/2$, giving $m=\sqrt{1/2}\approx0.707$. Half the probability is to its left.
+\end{exbox}
+\begin{fig}{Left, density and the shaded probability. Right, the CDF rises by that same amount.}
+\begin{tikzpicture}
+\begin{axis}[width=6.6cm,height=4.9cm,axis lines=left,xlabel style={at={(axis description cs:1.04,0)},anchor=west},xmin=0,xmax=1,ymin=0,ymax=2.1,xtick={0,.5,.9},ylabel={$p(x)$}]
+\addplot[domain=.5:.9,fill=teal!25,draw=none] {2*x}\closedcycle;
+\addplot[domain=0:1,very thick,teal!70!black] {2*x};
+\end{axis}
+\end{tikzpicture}\hspace{6mm}
+\begin{tikzpicture}
+\begin{axis}[width=6.6cm,height=4.9cm,axis lines=left,xlabel style={at={(axis description cs:1.04,0)},anchor=west},xmin=0,xmax=1,ymin=0,ymax=1.05,xtick={0,.5,.9},ytick={0,.25,.81},ylabel={$F(x)$}]
+\addplot[domain=0:1,very thick,blue] {x^2};
+\draw[dashed] (axis cs:0,.25)--(axis cs:.5,.25)--(axis cs:.5,0);
+\draw[dashed] (axis cs:0,.81)--(axis cs:.9,.81)--(axis cs:.9,0);
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+\textbf{Sampling trick.} Draw $U$ uniformly on $[0,1]$, meaning its density is $1$ there. Set $X=\sqrt U$. For $0\le t\le1$, $P(X\le t)=P(U\le t^2)=t^2$. We have constructed the desired distribution using its inverse CDF.
+
+\newpage
+\section{Joint, marginal and conditional distributions}
+Consider two binary features $X,Y$. A joint distribution gives the probability of every pair. Here the margins are computed from the four central entries.
+\begin{center}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabular}{c|cc|c}
+ & $Y=0$ & $Y=1$ & $p_X(x)$\\\hline
+$X=0$ & $0.4$ & $0.1$ & $0.5$\\
+$X=1$ & $0.2$ & $0.3$ & $0.5$\\\hline
+$p_Y(y)$ & $0.6$ & $0.4$ & $1$
+\end{tabular}
+\end{center}
+\begin{defbox}{Marginalise or condition?}
+To ignore $Y$, sum over all its values. To use the knowledge $Y=y$, take that column and divide by its total when positive:
+\[
+ p_X(x)=\sum_y p(x,y),\qquad p(x\mid y)=\frac{p(x,y)}{p_Y(y)}.
+\]
+For a joint density replace the sum by $\int p(x,y)\dd y$. The ratio of densities defines a conditional density where $p_Y(y)>0$.
+\end{defbox}
+
+\begin{exbox}{predicting one feature from another}
+Without seeing $X$, predict $P(Y=1)=0.4$. After seeing $X=1$ the answer is $0.3/0.5=0.6$. With $X=0$ the answer is $0.1/0.5=0.2$. Average those two predictions over $X$ to get back $0.5(0.6)+0.5(0.2)=0.4$.
+\end{exbox}
+
+\textbf{Independence of variables.} For discrete variables check $p(x,y)=p_X(x)p_Y(y)$ for every pair. The cell $(1,1)$ already fails since $0.3\ne0.5(0.4)$. The corresponding density condition holds almost everywhere for independent continuous variables with densities.
+
+\begin{mlbox}
+A model with a hidden class $Z$ can generate $X$ by first drawing a class and then drawing a measurement from that class. If the label is missing, the model assigns
+\[
+ p(x)=\sum_z p(z)p(x\mid z).
+\]
+This is a mixture. Predicting the hidden class from the measurement reverses the calculation using Bayes' rule.
+\end{mlbox}
+
+\newpage
+\section{Expectation and variance}
+\begin{defbox}{Expected value}
+The expectation is a probability-weighted average. For a function $g$ and finite expectation, use the appropriate form:
+\[
+ \E[g(X)]=\sum_x g(x)p_X(x)\quad\text{or}\quad
+ \E[g(X)]=\int_{-\infty}^{\infty}g(x)p_X(x)\dd x.
+\]
+Take $g(x)=x$ for the mean $\mu$. Linearity gives $\E[aX+bY]=a\E[X]+b\E[Y]$ even when $X$ and $Y$ depend on each other.
+\end{defbox}
+\textbf{Spread.} Signed deviations average to zero. Square them first to measure typical size:
+\[
+ \Var(X)=\E[(X-\mu)^2]=\E[X^2]-2\mu\E[X]+\mu^2=\E[X^2]-\mu^2.
+\]
+Standard deviation $\sigma=\sqrt{\Var(X)}$ has the same units as $X$. Shifting leaves spread unchanged and scaling gives $\Var(aX+b)=a^2\Var(X)$.
+
+\begin{exbox}{binary and continuous averages}
+For one Bernoulli trial, $\E[X]=0(1-\theta)+1\theta=\theta$. Since $X^2=X$, its variance is $\theta-\theta^2=\theta(1-\theta)$.
+
+For the density $2x$ on $[0,1]$, include the density in each integral:
+\[
+ \E[X]=\int_0^1 x(2x)\dd x=\tfrac23,\qquad
+ \E[X^2]=\int_0^1 x^2(2x)\dd x=\tfrac12.
+\]
+Thus $\Var(X)=1/2-4/9=1/18$. The mean is slightly below the median from Section 5.
+\end{exbox}
+\begin{mlbox}
+Which constant $a$ should you predict under squared error? Insert and subtract $\mu$:
+\[
+ \E[(X-a)^2]=\Var(X)+2(\mu-a)\underbrace{\E[X-\mu]}_{0}+(\mu-a)^2.
+\]
+Only the final term can be reduced. The best constant is $\mu$. Apply the same argument separately at each input to find the best regression prediction $\E[Y\mid X=x]$.
+\end{mlbox}
+
+\newpage
+\section{Covariance and random vectors}
+When two variables move together, knowing their individual spreads is insufficient to predict the spread of their sum.
+
+\begin{defbox}{Covariance and correlation}
+\[
+ \Cov(X,Y)=\E[(X-\mu_X)(Y-\mu_Y)]=\E[XY]-\mu_X\mu_Y.
+\]
+For positive standard deviations, correlation $\rho=\Cov(X,Y)/(\sigma_X\sigma_Y)$ lies in $[-1,1]$. Expanding the square of the centred sum gives
+\[
+ \Var(X+Y)=\Var(X)+\Var(Y)+2\Cov(X,Y).
+\]
+\end{defbox}
+
+\begin{exbox}{return to the joint table}
+Only the $(1,1)$ cell contributes to $\E[XY]=0.3$. Thus $\Cov(X,Y)=0.3-0.5(0.4)=0.1$. The individual variances are $0.25$ and $0.24$. Adding them alone would give $0.49$, while the true variance of the sum is $0.69$.
+\end{exbox}
+\textbf{Random vectors.} For $\vv{Z}=(X,Y)^\top$ and $\vv{\mu}=\E[\vv{Z}]$, put every pairwise covariance in a matrix:
+\[
+ \Sigma=\E[(\vv{Z}-\vv{\mu})(\vv{Z}-\vv{\mu})^\top]
+ =\begin{bmatrix}0.25&0.10\\0.10&0.24\end{bmatrix}.
+\]
+For fixed $A,\vv{b}$, the mean of $A\vv{Z}+\vv{b}$ is $A\vv{\mu}+\vv{b}$. Its centred vector is $A(\vv{Z}-\vv{\mu})$, so its covariance is $A\Sigma A^\top$.
+
+\begin{mlbox}
+The variance along a unit direction $\vv{u}$ is $\vv{u}^\top\Sigma\vv{u}\ge0$. This explains both why $\Sigma$ is positive semidefinite and why Stage 1's PCA picks a leading eigenvector. It maximises the projected variance.
+\end{mlbox}
+\begin{warnbox}
+Independence implies zero covariance when second moments exist. The converse fails. Let $X$ be uniform on $\{-1,0,1\}$ and $Y=X^2$. Symmetry gives $\E[X]=\E[X^3]=0$, hence zero covariance. Yet $X$ determines $Y$ exactly.
+\end{warnbox}
+
+\newpage
+\section{Gaussian distributions}
+For $X\sim\mathcal N(\mu,\sigma^2)$, the parameters are mean and variance. With $\sigma>0$ the density is
+\[
+ p(x)=\frac{1}{\sqrt{2\pi}\sigma}\exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right).
+\]
+Subtracting $\mu$ and dividing by $\sigma$ gives a standard normal variable. A large deviation is measured in units of the standard deviation.
+
+\begin{defbox}{Multivariate Gaussian}
+For $\vv{x}\in\R^d$ and positive definite covariance $\Sigma$,
+\[
+ p(\vv{x})=\frac{1}{(2\pi)^{d/2}\sqrt{\det\Sigma}}
+ \exp\left[-\tfrac12(\vv{x}-\vv{\mu})^\top\Sigma^{-1}(\vv{x}-\vv{\mu})\right].
+\]
+Along eigenvector $i$, the squared displacement is divided by eigenvalue $\lambda_i$. The determinant $\prod_i\lambda_i$ adjusts the height as the distribution stretches.
+\end{defbox}
+
+\begin{fig}{Equal-density contours for $\Sigma=\mathrm{diag}(4,1)$. A horizontal step of two equals a vertical step of one in standardised distance.}
+\begin{tikzpicture}[scale=.83]
+\axes{-4.4}{-2.35}{4.5}{2.35}
+\draw[very thick,teal] (0,0) ellipse (2 and 1);
+\draw[thick,blue] (0,0) ellipse (4 and 2);
+\fill (2,0) circle (2pt) node[below right] {$(2,0)$};
+\fill (0,1) circle (2pt) node[above right] {$(0,1)$};
+\end{tikzpicture}
+\end{fig}
+\begin{exbox}{two equally plausible points}
+With mean zero in the figure, the quadratic form is $x_1^2/4+x_2^2$. Both marked points give $1$. Since $\sqrt{\det\Sigma}=2$, each has density $e^{-1/2}/(4\pi)$. At $(0,2)$ the form is $4$, so the density is lower despite the same Euclidean distance as $(2,0)$.
+\end{exbox}
+A singular covariance confines the Gaussian to a lower-dimensional subspace after centring. The displayed full-dimensional density then does not apply.
+
+\newpage
+\section{Averages and the central limit theorem}
+Suppose $X_1,\ldots,X_n$ are independent and identically distributed (i.i.d.) with mean $\mu$ and finite variance $\sigma^2$. Their sample mean is $\bar X=n^{-1}\sum_i X_i$.
+\[
+ \E[\bar X]=\frac{n\mu}{n}=\mu,\qquad
+ \Var(\bar X)=\frac{1}{n^2}\sum_i\Var(X_i)=\frac{\sigma^2}{n}.
+\]
+The covariance terms vanish by independence. The standard deviation of the sample mean is called its \emph{standard error}. Halving it requires four times as many observations.
+
+\begin{defbox}{Two different statements}
+\textbf{Law of large numbers.} For any fixed $\epsilon>0$, $P(|\bar X-\mu|>\epsilon)\to0$ as $n$ grows.
+
+\textbf{Central limit theorem.} For $\sigma>0$ the distribution of the rescaled error approaches a standard Gaussian:
+\[
+ \frac{\sqrt n(\bar X-\mu)}{\sigma}\ \xrightarrow{\ \mathrm{distribution}\ }\ \mathcal N(0,1).
+\]
+\end{defbox}
+\begin{exbox}{measuring a classifier's accuracy}
+Suppose the model is fixed, cases are i.i.d. and true accuracy is $0.8$. Let $X_i=1$ for a correct prediction and zero otherwise. Each has variance $0.8(0.2)=0.16$.
+\[
+ n=100:\quad \mathrm{SE}=0.04,\qquad n=400:\quad \mathrm{SE}=0.02.
+\]
+For $400$ examples, two standard errors either side of $0.8$ give $[0.76,0.84]$. The normal approximation predicts roughly $95\%$ of repeated sample accuracies in this range.
+\end{exbox}
+\begin{warnbox}
+The individual labels remain binary even for a million examples. The normal approximation describes the average across samples. It can be poor with small samples or rare successes. Reusing the same cases also breaks the independence argument.
+\end{warnbox}
+\textbf{Monte Carlo estimation.} To estimate an expectation, simulate independent draws and average $g(X_i)$. For a probability use an indicator equal to one when the event occurs. The companion estimates $P(K=3)$ this way and compares it with $0.3456$.
+
+\newpage
+\section{Summary cheat sheet}
+\begin{center}
+\renewcommand{\arraystretch}{1.55}
+\begin{tabular}{ll}
+\textbf{Task} & \textbf{Rule}\\\hline
+At least one & $1-P(\text{none})$\\
+Joint from conditional & $P(A\cap B)=P(A\mid B)P(B)$\\
+Reverse a conditional & $P(B\mid A)=P(A\mid B)P(B)/P(A)$\\
+Ignore a discrete variable & $p(x)=\sum_y p(x,y)$\\
+Count independent successes & $\binom nk\theta^k(1-\theta)^{n-k}$ for common $\theta$\\
+Interval probability & $F(b)-F(a)$ for $(a,b]$\\
+Mean of a function & $\sum_x g(x)p(x)$ or $\int g(x)p(x)\dd x$\\
+Spread & $\Var(X)=\E[X^2]-\E[X]^2$\\
+Linear transformation & $\Cov(A\vv{X}+\vv{b})=A\Sigma A^\top$\\
+Standard error of i.i.d. mean & $\sigma/\sqrt n$
+\end{tabular}
+\end{center}
+\section{Exercises}
+\begin{enumerate}[itemsep=5pt]
+\item Four independent fair flips. Find the probability of at least one head and the probability of exactly two heads.
+\item Using the email table, what is the probability of spam given the word is absent? What fraction of all emails would be misclassified if you labelled every email containing the word as spam and all others as ordinary?
+\item A factory uses machines A and B for $70\%$ and $30\%$ of production. Their defect rates are $1\%$ and $4\%$. Given a defect, how likely is machine B?
+\item For five i.i.d. flips with $\theta=0.6$, find $P(K\ge4)$, $\E[K]$ and $\Var(K)$.
+\item Let $p(x)=3x^2$ on $[0,1]$, zero elsewhere. Find the CDF, median and mean.
+\item From Section 6's table find $P(X=1\mid Y=0)$ and $\Var(X-Y)$.
+\item Prove $\E[(X-a)^2]\ge\Var(X)$ and state the equality condition.
+\item For $\Sigma=\mathrm{diag}(4,1)$ find the variance along $(1,1)^\top/\sqrt2$.
+\item Compare the density at $(2,1)$ with the density at the origin in Section 9's example.
+\item For i.i.d. observations of standard deviation $3$, how many give a standard error at most $0.1$? What if every observation is the same random draw copied many times?
+\end{enumerate}
+
+\newpage
+\subsection*{Answers}
+\begin{enumerate}[itemsep=10pt]
+\item Only $TTTT$ misses, so $1-1/16=15/16$. There are $\binom42=6$ ways to place two heads, giving $6/16=3/8$.
+\item Among the $830$ emails without the word, $20$ are spam. The conditional probability is $20/830\approx2.41\%$. There are $90$ false alarms and $20$ missed spam emails, giving $110/1000=11\%$ errors.
+\item Out of $1{,}000$ items expect $7$ defects from A and $12$ from B. Thus $0.3(0.04)/(0.7(0.01)+0.3(0.04))=12/19\approx63.2\%$.
+\item $5(0.6)^4(0.4)+(0.6)^5=0.33696$. Sum five Bernoulli means to get $3$. By independence the variances add to $5(0.6)(0.4)=1.2$.
+\item $F(t)=t^3$ on $[0,1]$, zero below and one above. Solve $m^3=1/2$ for $m=2^{-1/3}$. The mean is $\int_0^1 3x^3\dd x=3/4$.
+\item $0.2/0.6=1/3$. The covariance changes sign when $Y$ is negated, so the variance is $0.25+0.24-2(0.1)=0.29$.
+\item Expand about $\mu=\E[X]$. The cross term vanishes since $\E[X-\mu]=0$. The excess over the variance is $(\mu-a)^2$, zero exactly when $a=\mu$.
+\item The quadratic form gives $(4+1)/2=2.5$, halfway between the two axis variances.
+\item The quadratic form increases by $2^2/4+1^2=2$. The normalisation cancels in the ratio, leaving $e^{-2/2}=1/e$.
+\item $3/\sqrt n\le0.1$ needs $n\ge900$. Copies have average equal to the original random draw, so the standard error stays $3$.
+\end{enumerate}
+\section{Companion code}
+Run \texttt{python stage3\_numpy.py}. The script enumerates coin strings, conditions a table, samples a continuous density, computes covariance and compares the spread of repeated sample means.
+\begin{keybox}
+\textbf{Try changing one thing.} Lower the spam prior to $0.01$. Then change the number of simulated coin experiments by a factor of four. Predict which quantities change systematically and which just become less noisy.
+\end{keybox}
+\end{document}
